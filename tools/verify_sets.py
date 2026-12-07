@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -76,7 +77,7 @@ def cpp_compiler() -> tuple[str, bool, dict[str, str]]:
                 if not compiler:
                     raise ValueError("Visual Studio was found but cl.exe was not. Install Desktop development with C++.")
                 return compiler, True, env
-        candidates = ["g++"]
+        candidates = ["g++", "clang++"]
     else:
         candidates = [env["CXX"]] if env.get("CXX") else ["clang++", "g++"]
     for candidate in candidates:
@@ -96,7 +97,8 @@ def build_cpp(repo: Path, set_dir: Path, build: Path, toolchain: tuple[str, bool
         raise ValueError("C++ sets need starter/*.cpp and tests/*.cpp.")
     if not any("DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN" in source.read_text(encoding="utf-8-sig") for source in harness):
         harness.append(repo / "third_party/doctest/doctest_main.cpp")
-    common = (["/nologo", "/std:c++20", "/permissive-", "/EHsc", "/utf-8"] if msvc else ["-std=c++20"])
+    common = (["/nologo", "/std:c++20", "/permissive-", "/EHsc", "/utf-8"]
+              if msvc else ["-std=c++20"])
     for directory in includes:
         common += ["/I" + str(directory)] if msvc else ["-I", str(directory)]
     objects = []
@@ -113,6 +115,9 @@ def build_cpp(repo: Path, set_dir: Path, build: Path, toolchain: tuple[str, bool
         objects.append(str(obj))
     executable = build / ("tests.exe" if os.name == "nt" else "tests")
     output = ["/Fe" + str(executable), "/link", "/INCREMENTAL:NO"] if msvc else ["-o", str(executable)]
+    if not msvc and os.name == "nt":
+        # Git Bash puts an older libstdc++ DLL first on PATH; a static link keeps the test binary self-contained.
+        output.append("-static")
     result = subprocess.run([compiler, *common, *objects, *output], cwd=build, env=env,
                             capture_output=True, text=True, errors="replace", timeout=120)
     if result.returncode:
@@ -175,7 +180,8 @@ def run_cpp_report(executable: Path) -> dict:
     if summary is None or summary.get("skipped", "0") != "0":
         errors.append("The C++ test run was incomplete or skipped tests.")
     output = []
-    for key in sorted(groups, key=lambda value: int(value[1:])):
+    ordered = sorted(groups, key=lambda value: int(value[1:]))
+    for key in ordered:
         failure = next((failure for failure in failures if names[failure["nodeid"]] == key), None)
         detail = f": {failure['nodeid']}: {failure['message']}" if failure else ""
         output.append(f"{'PASS' if groups[key] else 'FAIL'} {key}{detail}")
@@ -183,7 +189,8 @@ def run_cpp_report(executable: Path) -> dict:
     output += errors
     output.append(f"Exercises: {passed} / {len(groups)} passed")
     return {"passed": passed, "total": len(groups), "returncode": result.returncode,
-            "errors": errors, "failures": failures, "output": "\n".join(output), "elapsed": elapsed}
+            "errors": errors, "failures": failures, "output": "\n".join(output), "elapsed": elapsed,
+            "exercises": {key: groups[key] for key in ordered}}
 
 
 def run_cpp_set(repo: Path, identifier: str) -> bool:
@@ -192,6 +199,20 @@ def run_cpp_set(repo: Path, identifier: str) -> bool:
         executable = build_cpp(repo, repo / "sets" / identifier, Path(temporary), cpp_compiler())
         report = run_cpp_report(executable)
         print(report["output"])
+        if not report["errors"] and not os.environ.get("FT_NO_LOG"):
+            exercises = report["exercises"]
+            entry = {
+                "time": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "set": identifier,
+                "passed": [key for key, passed in exercises.items() if passed],
+                "failed": [key for key, passed in exercises.items() if not passed],
+                "total": report["total"],
+            }
+            try:
+                with (repo / ".ft-progress.jsonl").open("a", encoding="utf-8", newline="\n") as log:
+                    log.write(json.dumps(entry) + "\n")
+            except OSError:
+                pass
         return all_pass(report)
 
 

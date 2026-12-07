@@ -105,6 +105,7 @@ On capstone-only days, use `(cd capstone && ../.venv/bin/python -m pytest)` for 
 sets/d00-hello/       setup check (already correct)
 sets/d01/ …          one folder per daily set
 sets/p01/ …          primers: gentle first steps before d02-d06
+sets/c01/ ... c08/   short C++ drills with bundled doctest tests
 sets/t01/            think-it-through practice
 sets/r1/ …           review sets
 sets/check34/ …      longer checkpoints
