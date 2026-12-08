@@ -5,6 +5,8 @@ TEST_CASE("E1 widen the integer before squaring") {
     CHECK(square(-3) == 9);
     CHECK(square(0) == 0);
     CHECK(square(50000) == 2500000000LL);
+    CHECK_MESSAGE(square(-50000) == 2500000000LL, "Squaring -50000 should return 2500000000");
+    CHECK_MESSAGE(square(-46341) == 2147488281LL, "Squaring -46341 should return 2147488281");
 }
 
 TEST_CASE("E2 add every squared sample in a wide accumulator") {

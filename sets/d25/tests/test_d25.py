@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 import socket
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -80,18 +80,39 @@ def test_e1_returned_socket_can_receive(station_socket) -> None:
         assert address == sender.getsockname(), "recvfrom must identify the sender"
 
 
-def test_e1_failed_setup_closes_new_socket(monkeypatch: pytest.MonkeyPatch) -> None:
-    failed_socket = Mock(spec=socket.socket)
-    failed_socket.bind.side_effect = OSError("simulated station bind failure")
-    factory = Mock(return_value=failed_socket)
-    monkeypatch.setattr(
-        udp,
-        "socket",
-        SimpleNamespace(socket=factory, AF_INET=socket.AF_INET, SOCK_DGRAM=socket.SOCK_DGRAM),
+def patch_receiver_socket(monkeypatch: pytest.MonkeyPatch, receiver: Mock) -> None:
+    original = socket.socket
+    constructor = Mock(return_value=receiver)
+    for name, value in vars(udp).items():
+        if value is original:
+            monkeypatch.setattr(udp, name, constructor)
+    monkeypatch.setattr(socket, "socket", constructor)
+
+
+@pytest.mark.parametrize("host, port", [("127.0.0.2", 42001), ("127.0.0.3", 43002)])
+def test_e1_binds_requested_address(monkeypatch: pytest.MonkeyPatch, host: str, port: int) -> None:
+    receiver = Mock(spec=socket.socket)
+    patch_receiver_socket(monkeypatch, receiver)
+    got = make_receiver(host, port)
+    description = f"make_receiver({host!r}, {port!r})"
+    assert receiver.bind.call_args_list == [call((host, port))], (
+        f"{description}: expected one bind to {(host, port)!r}, got {receiver.bind.call_args_list!r}."
     )
-    with pytest.raises(OSError, match="simulated station bind failure"):
+    assert got is receiver, f"{description}: expected the socket that was bound."
+
+
+@pytest.mark.parametrize("operation", ["bind", "settimeout"])
+def test_e1_failed_setup_closes_new_socket(monkeypatch: pytest.MonkeyPatch, operation: str) -> None:
+    failed_socket = Mock(spec=socket.socket)
+    failure = OSError(f"simulated {operation} failure")
+    getattr(failed_socket, operation).side_effect = failure
+    patch_receiver_socket(monkeypatch, failed_socket)
+    with pytest.raises(OSError) as caught:
         make_receiver()
-    failed_socket.close.assert_called_once()
+    assert caught.value is failure, f"make_receiver() when {operation} fails: expected original {failure!r}."
+    assert failed_socket.close.call_count == 1, (
+        f"make_receiver() when {operation} fails: expected one close, got {failed_socket.close.call_count}."
+    )
 
 
 @pytest.mark.parametrize("payload", [b"current=2.4", b"", b"\x00\xff\x80\r\n", b"V" * 8192])

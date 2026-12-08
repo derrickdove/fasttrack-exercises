@@ -1,10 +1,12 @@
 """Contracts for the interview-style bench power supply driver."""
 from decimal import Decimal
+import gc
 from pathlib import Path
 import re
 import runpy
 import subprocess
 import sys
+from weakref import ReferenceType, ref
 
 import pyvisa
 import pytest
@@ -70,11 +72,11 @@ def manager() -> FakeResourceManager:
 
 def test_e5_open_settings_and_lazy_default(manager: FakeResourceManager,
                                            monkeypatch: pytest.MonkeyPatch) -> None:
-    created: list[FakeResourceManager] = []
+    created: list[ReferenceType[FakeResourceManager]] = []
 
     def factory() -> FakeResourceManager:
         replacement = FakeResourceManager()
-        created.append(replacement)
+        created.append(ref(replacement))
         return replacement
 
     monkeypatch.setattr(pyvisa, "ResourceManager", factory)
@@ -88,11 +90,17 @@ def test_e5_open_settings_and_lazy_default(manager: FakeResourceManager,
     assert manager.opened == ["TCPIP::10.2.3.4::INSTR"]
     assert (resource.timeout, resource.read_termination, resource.write_termination) == (750, "\n", "\n")
     assert manager.resource.writes == [] and manager.resource.queries == []
-    Psu("192.0.2.8")
-    assert len(created) == 1, "construct one default manager when rm is None"
-    assert created[0].opened == ["TCPIP::192.0.2.8::INSTR"]
-    assert created[0].resource.timeout == 2000
-    assert created[0].resource.read_termination == created[0].resource.write_termination == "\n"
+    supply = Psu("192.0.2.8")
+    assert len(created) == 1, "Psu('192.0.2.8'): expected one default manager."
+    gc.collect()
+    default_manager = created[0]()
+    assert default_manager is not None, "Psu('192.0.2.8'): expected its default manager to remain alive."
+    assert default_manager.opened == ["TCPIP::192.0.2.8::INSTR"]
+    assert default_manager.resource.timeout == 2000
+    assert default_manager.resource.read_termination == default_manager.resource.write_termination == "\n"
+    assert supply.read_voltage() == pytest.approx(12.034), (
+        "Psu('192.0.2.8').read_voltage(): expected 12.034 with the default manager."
+    )
 
 
 @pytest.mark.parametrize("bad", [0, -1, True, False, 1.5, "2000", None])

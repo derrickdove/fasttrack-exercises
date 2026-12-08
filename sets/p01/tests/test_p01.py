@@ -1,5 +1,7 @@
 """Friendly checks for the first values and text helpers."""
 
+from collections.abc import Iterator
+
 import pytest
 
 from starter.basics import (
@@ -20,6 +22,15 @@ from starter.basics import (
 )
 
 
+@pytest.fixture(autouse=True)
+def no_exercise_stdout(
+    capsys: pytest.CaptureFixture[str], request: pytest.FixtureRequest
+) -> Iterator[None]:
+    yield
+    output = capsys.readouterr().out
+    assert output == "", f"{request.node.name}: expected no printed output, got {output!r}."
+
+
 def test_e1_returns_fixed_label() -> None:
     for _ in range(2):
         got = station_label()
@@ -30,7 +41,7 @@ def test_e1_returns_fixed_label() -> None:
 
 @pytest.mark.parametrize(
     "millivolts, expected",
-    [(5000.0, 5.0), (250.0, 0.25), (0.0, 0.0), (3300.0, 3.3)],
+    [(5000.0, 5.0), (250.0, 0.25), (0.0, 0.0), (3300.0, 3.3), (1234.5, 1.2345)],
 )
 def test_e2_converts_millivolts(millivolts: float, expected: float) -> None:
     got = millivolts_to_volts(millivolts)
@@ -120,7 +131,7 @@ def test_e9_converts_channel_text(text: str, expected: int) -> None:
     assert got == expected, message + "Return the converted number."
 
 
-@pytest.mark.parametrize("text, expected", [("4.98", 4.98), ("5", 5.0), ("0.0", 0.0), ("2.25", 2.25)])
+@pytest.mark.parametrize("text, expected", [("4.98", 4.98), ("5", 5.0), ("0.0", 0.0), ("2.25", 2.25), ("1.2345", 1.2345)])
 def test_e9_converts_voltage_text(text: str, expected: float) -> None:
     got = parse_voltage(text)
     message = f"parse_voltage({text!r}): expected float {expected!r}, got {got!r}. "
@@ -131,7 +142,8 @@ def test_e9_converts_voltage_text(text: str, expected: float) -> None:
 
 @pytest.mark.parametrize(
     "reply, expected",
-    [("CH3=4.98\n", 4.98), ("CH1=0.0\n", 0.0), ("CH12=5\n", 5.0), ("CH7=2.25\n", 2.25)],
+    [("CH3=4.98\n", 4.98), ("CH1=0.0\n", 0.0), ("CH12=5\n", 5.0), ("CH7=2.25\n", 2.25),
+     ("CH2=1.2345\n", 1.2345)],
 )
 def test_e10_reads_full_reply(reply: str, expected: float) -> None:
     got = reading_value(reply)
@@ -144,7 +156,7 @@ def test_e10_reads_full_reply(reply: str, expected: float) -> None:
 @pytest.mark.parametrize(
     "channel, millivolts, expected",
     [(3, 4980.0, "CH3: 4.98 V"), (1, 5000.0, "CH1: 5.0 V"),
-     (12, 0.0, "CH12: 0.0 V"), (7, 250.0, "CH7: 0.25 V")],
+     (12, 0.0, "CH12: 0.0 V"), (7, 250.0, "CH7: 0.25 V"), (2, 1234.5, "CH2: 1.2345 V")],
 )
 def test_e11_combines_conversion_and_label(channel: int, millivolts: float, expected: str) -> None:
     got = status_message(channel, millivolts)

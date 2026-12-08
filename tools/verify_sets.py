@@ -34,7 +34,8 @@ def run_report(repo: Path, targets: list[Path], work: Path, *, capstone: Path | 
     if capstone is not None:
         env.update(FT_CAPSTONE=str(capstone), FT_REPORT_MODE="checks")
     command = [sys.executable, "-m", "pytest", *map(str, targets), "-p", "tools.ft_report",
-               "-q", "--no-header", "--rootdir", str(repo), "--ft-report-json", str(report)]
+               "-q", "--no-header", "--rootdir", str(repo), "--confcutdir", str(repo),
+               "-p", "no:cacheprovider", "--ft-report-json", str(report)]
     result = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if not report.exists():
         raise ValueError("The test report was not produced.\n" + result.stdout + result.stderr)

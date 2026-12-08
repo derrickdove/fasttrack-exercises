@@ -18,4 +18,6 @@ TEST_CASE("E3 accept a reading at the minimum") {
     CHECK_FALSE(isPassing(1.99, 2.0));
     CHECK(isPassing(2.0, 2.0));
     CHECK(isPassing(2.01, 2.0));
+    CHECK_FALSE_MESSAGE(isPassing(2.0, 2.25), "2.0 V is below a 2.25 V minimum");
+    CHECK_MESSAGE(isPassing(-0.5, -0.5), "-0.5 V passes at a -0.5 V minimum");
 }

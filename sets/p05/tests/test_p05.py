@@ -1,6 +1,9 @@
 """Gentle checks for the eleven classes-from-zero exercises."""
 
-from dataclasses import is_dataclass
+import ast
+from dataclasses import fields, is_dataclass
+import inspect
+from textwrap import dedent
 
 import pytest
 
@@ -255,6 +258,19 @@ def test_e9_dataclass_keeps_the_same_fields(name: str, value: float) -> None:
         f"DataReading({name!r}, {value!r}): expected a dataclass, got {type(reading).__name__} "
         "without dataclass behavior"
     )
+    call = f"DataReading({name!r}, {value!r})"
+    field_names = [field.name for field in fields(reading)]
+    assert field_names == ["name", "value"], _result_message(call, ["name", "value"], field_names)
+    class_def = ast.parse(dedent(inspect.getsource(DataReading))).body[0]
+    methods = {
+        node.name
+        for node in class_def.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    assert "__init__" not in methods, "DataReading: let @dataclass write __init__; remove your own __init__"
+    assert "within" not in methods and not hasattr(reading, "within"), (
+        f"{call}: expected no within method."
+    )
     assert (reading.name, reading.value) == (name, value), (
         f"DataReading({name!r}, {value!r}): expected fields {(name, value)!r}, "
         f"got {(reading.name, reading.value)!r}"
@@ -282,18 +298,28 @@ def test_e9_dataclass_compares_fields() -> None:
 
 
 @pytest.mark.parametrize(
-    "values, expected",
-    [([5.0, 6.0], 1), ([4.5, 5.5], 2), ([4.0, 6.0], 0), ([], 0), ([5.0, 5.0, 5.0], 3)],
+    "values, low, high, expected",
+    [
+        ([5.0, 6.0], 4.5, 5.5, 1),
+        ([4.5, 5.5], 4.5, 5.5, 2),
+        ([4.0, 6.0], 4.5, 5.5, 0),
+        ([], 4.5, 5.5, 0),
+        ([5.0, 5.0, 5.0], 4.5, 5.5, 3),
+        ([-2.25, -2.0, -1.0, -0.75, 5.0], -2.0, -1.0, 2),
+        ([5.0, 5.5, 6.0], 6.0, 6.0, 1),
+    ],
 )
-def test_e10_counts_objects_and_preserves_inputs(values: list[float], expected: int) -> None:
+def test_e10_counts_objects_and_preserves_inputs(
+    values: list[float], low: float, high: float, expected: int
+) -> None:
     readings = []
     for value in values:
         reading = Reading("supply", value)
         _require_attributes(reading, f"Reading('supply', {value!r})", "name", "value")
         readings.append(reading)
     before = readings.copy()
-    got = count_passing(readings, 4.5, 5.5)
-    call = f"count_passing(readings with values {values!r}, 4.5, 5.5)"
+    got = count_passing(readings, low, high)
+    call = f"count_passing(readings with values {values!r}, {low!r}, {high!r})"
     assert got == expected, _result_message(call, expected, got)
     assert readings == before, f"{call}: expected original list {before!r}, got {readings!r}"
     actual_fields = []
@@ -306,6 +332,25 @@ def test_e10_counts_objects_and_preserves_inputs(values: list[float], expected: 
     assert actual_fields == expected_fields, (
         f"{call}: expected unchanged fields {expected_fields!r}, got {actual_fields!r}"
     )
+
+
+def test_e10_uses_each_readings_within_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    readings = [Reading("outside", 8.0), Reading("inside", 2.0), Reading("also outside", -2.0)]
+    checked: set[str] = set()
+
+    def within(self: Reading, low: float, high: float) -> bool:
+        assert (low, high) == (1.0, 3.0), (
+            f"{self.name}.within({low!r}, {high!r}): expected bounds (1.0, 3.0)."
+        )
+        checked.add(self.name)
+        return self.name != "inside"
+
+    monkeypatch.setattr(Reading, "within", within)
+    got = count_passing(readings, 1.0, 3.0)
+    call = "count_passing([outside, inside, also outside], 1.0, 3.0)"
+    assert got == 2, _result_message(call, 2, got)
+    expected = {"outside", "inside", "also outside"}
+    assert checked == expected, _result_message(call + " readings checked with within", expected, checked)
 
 
 @pytest.mark.parametrize(

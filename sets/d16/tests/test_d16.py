@@ -242,6 +242,7 @@ def test_e5_safe_sequence_and_query_replies(volts: float, amps: float, identity:
     "FastTrack,DMM-10,SN0042,1.0",
     "FastTrack,PSU-300,SN0042,1.0",
     "FastTrack,PSU-30",
+    "FastTrack,PSU-30,SN0042,1.0,extra",
     "",
 ])
 def test_e5_rejects_identity_before_writing(identity: str) -> None:
@@ -285,13 +286,21 @@ def test_e5_first_error_keeps_output_off_and_preserves_diagnostic(error: str) ->
     assert ("write", "OUTP ON") not in transport.calls, "an instrument error must prevent power-on"
 
 
-def test_e5_checks_stripped_replies_but_returns_original_text() -> None:
+@pytest.mark.parametrize(
+    "error",
+    [' 0,"No error"\n', '+0,"No error"', '-0,"No error"', '00,"No error"'],
+    ids=["whitespace", "plus-zero", "minus-zero", "double-zero"],
+)
+def test_e5_checks_stripped_replies_but_returns_original_text(error: str) -> None:
     identity = "  FastTrack,PSU-30,SN0042,1.0\n"
     completion = " 1\n"
-    error = ' 0,"No error"\n'
     transport = ScriptedTransport(power_up_script(identity=identity, completion=completion, error=error))
-    assert safe_power_up(transport, 5.0, 0.2) == [identity, completion, error]
-    assert len(transport.calls) == 9, "empty error queue permits the final output-on command"
+    assert safe_power_up(transport, 5.0, 0.2) == [identity, completion, error], (
+        f"For SYST:ERR? reply {error!r}, expected all three original query replies."
+    )
+    assert transport.calls[-1] == ("write", "OUTP ON"), (
+        f"For SYST:ERR? reply {error!r}, expected zero to allow the final OUTP ON."
+    )
 
 
 @pytest.mark.parametrize("index, failure, cleanup_failure", [

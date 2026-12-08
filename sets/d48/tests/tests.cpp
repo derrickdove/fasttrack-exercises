@@ -72,6 +72,14 @@ TEST_CASE("E2 enforce the driver integer code range") {
     CHECK(maximum.code == std::numeric_limits<int>::max());
     const auto minimum = parseErrorReply(std::to_string(std::numeric_limits<int>::min()) + ",\"min\"");
     CHECK(minimum.code == std::numeric_limits<int>::min());
+    const auto aboveMax = static_cast<long long>(std::numeric_limits<int>::max()) + 1;
+    const auto belowMin = static_cast<long long>(std::numeric_limits<int>::min()) - 1;
+    CHECK_THROWS_AS_MESSAGE(parseErrorReply(std::to_string(aboveMax) + ",\"overflow\""),
+                            std::invalid_argument, "An error code of ", aboveMax,
+                            " is one above int max and should throw std::invalid_argument");
+    CHECK_THROWS_AS_MESSAGE(parseErrorReply(std::to_string(belowMin) + ",\"overflow\""),
+                            std::invalid_argument, "An error code of ", belowMin,
+                            " is one below int min and should throw std::invalid_argument");
     CHECK_THROWS_AS(parseErrorReply("99999999999999999999,\"overflow\""), std::invalid_argument);
     CHECK_THROWS_AS(parseErrorReply("-99999999999999999999,\"overflow\""), std::invalid_argument);
 }
@@ -160,15 +168,20 @@ TEST_CASE("E5 share the sequence across direct calls and command drivers") {
     {
         PsuCommandDriver first;
         PsuCommandDriver second;
+        CHECK_MESSAGE(PsuCommandDriver::openCount() == 2, "Two drivers should be open before tagging");
         CHECK(first.tagCommand("VOLT 12.500\n") == "3: VOLT 12.500\n");
+        CHECK_MESSAGE(PsuCommandDriver::openCount() == 2, "Tagging VOLT 12.500 with two open drivers should leave two open");
         CHECK(second.tagCommand("OUTP 1") == "4: OUTP 1");
+        CHECK_MESSAGE(PsuCommandDriver::openCount() == 2, "Tagging OUTP 1 with two open drivers should leave two open");
         CHECK(first.tagCommand("") == "5: ");
+        CHECK_MESSAGE(PsuCommandDriver::openCount() == 2, "Tagging empty text with two open drivers should leave two open");
     }
     // Destroying the drivers does not reset the sequence.
     CHECK(nextSequence() == 6);
     {
         PsuCommandDriver reopened;
         CHECK(reopened.tagCommand("MEAS:VOLT?\n") == "7: MEAS:VOLT?\n");
+        CHECK_MESSAGE(PsuCommandDriver::openCount() == 1, "Tagging MEAS:VOLT? with one open driver should leave one open");
     }
     CHECK(nextSequence() == 8);
 }

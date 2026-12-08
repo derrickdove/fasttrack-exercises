@@ -32,6 +32,8 @@ TEST_CASE("E2 count passes using the supplied check") {
 
 TEST_CASE("E3 count readings near zero with an inline check") {
     CHECK(countNearZero({-3, -2, 0, 2, 3, 2}) == 4);
+    CHECK_MESSAGE(countNearZero({-1}) == 1, "The single reading -1 should count as one pass");
+    CHECK_MESSAGE(countNearZero({1}) == 1, "The single reading 1 should count as one pass");
     CHECK(countNearZero({-4, 8}) == 0);
     CHECK(countNearZero({}) == 0);
 }

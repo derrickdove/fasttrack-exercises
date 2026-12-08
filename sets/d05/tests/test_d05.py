@@ -14,7 +14,9 @@ from starter.errors import (
 @pytest.mark.parametrize("message", ["CH1 did not answer", ""])
 def test_e1_timeout_details(message: str) -> None:
     error = InstrumentTimeout(message)
-    assert isinstance(error, Exception), "A timeout must be an exception"
+    assert Exception in type(error).__bases__, (
+        f"InstrumentTimeout({message!r}): expected Exception as a direct base class."
+    )
     assert error.message == message, "Preserve the timeout message"
     assert str(error) == message, "Timeout text should be the original message"
     assert error.args == (message,), "Initialize the parent Exception too"
@@ -26,6 +28,9 @@ def test_e1_timeout_details(message: str) -> None:
 )
 def test_e1_instrument_error_details(code: int, message: str) -> None:
     error = InstrumentError(code, message)
+    assert Exception in type(error).__bases__, (
+        f"InstrumentError({code!r}, {message!r}): expected Exception as a direct base class."
+    )
     assert error.code == code and isinstance(error.code, int), "Keep the integer code"
     assert error.message == message, "Preserve the instrument's message"
     assert str(error) == f"instrument error {code}: {message}", "Use the exact error format"

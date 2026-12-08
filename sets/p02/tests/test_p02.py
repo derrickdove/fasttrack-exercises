@@ -69,11 +69,13 @@ def test_e4_inclusive_range(reading: float, low: float, high: float, expected: b
 @pytest.mark.parametrize(
     "readings, expected",
     [([1.5, 2.0, 0.5], 4.0), ([3.0], 3.0), ([], 0.0),
-     ([2.0, 2.0, 2.0], 6.0), ([-1.0, 2.5, 0.5], 2.0)],
+     ([2.0, 2.0, 2.0], 6.0), ([-1.0, 2.5, 0.5], 2.0),
+     ([0.25, -1.5, 3.0], 1.75), ([-0.125], -0.125)],
 )
 def test_e5_running_total(readings: list[float], expected: float) -> None:
     got = total_readings(readings)
-    assert got == expected, _message(f"total_readings({readings!r})", expected, got)
+    call = f"total_readings({readings!r})"
+    assert got == expected, _message(call, expected, got)
 
 
 def test_e5_leaves_readings_unchanged() -> None:
@@ -90,7 +92,8 @@ def test_e5_leaves_readings_unchanged() -> None:
     "readings, limit, expected",
     [([4.0, 7.0, 8.0], 5.0, 2), ([5.0, 5.0], 5.0, 0),
      ([], 5.0, 0), ([7.0, 7.0, 7.0], 5.0, 3),
-     ([7.0], 5.0, 1), ([4.0], 5.0, 0)],
+     ([7.0], 5.0, 1), ([4.0], 5.0, 0),
+     ([-2.0, -1.0, 0.0], -1.0, 1), ([5.5, 6.0, 6.5], 6.0, 1)],
 )
 def test_e6_counter(readings: list[float], limit: float, expected: int) -> None:
     got = count_over_limit(readings, limit)
@@ -114,7 +117,7 @@ def test_e6_leaves_readings_unchanged() -> None:
     "readings, limit, expected",
     [([4.0, 7.0, 9.0], 5.0, 7.0), ([8.0, 7.0], 5.0, 8.0),
      ([4.0, 5.0, 6.0], 5.0, 6.0), ([7.0], 5.0, 7.0),
-     ([0.0, 1.0], -1.0, 0.0)],
+     ([0.0, 1.0], -1.0, 0.0), ([5.5, 6.0, 6.5], 6.0, 6.5)],
 )
 def test_e7_first_failing_value(readings: list[float], limit: float, expected: float) -> None:
     got = first_over_limit(readings, limit)

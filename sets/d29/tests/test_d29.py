@@ -118,6 +118,13 @@ def test_e1_big_endian_length() -> None:
     assert frame(payload) == b"\x00\x00\x01\x02" + payload, "258 must encode as 00 00 01 02"
 
 
+def test_e1_command_can_exceed_reply_limit() -> None:
+    payload = b"V" * 1_000_001
+    assert frame(payload) == _wire(payload), (
+        "frame() with 1,000,001 command bytes: expected a four-byte length and the full payload."
+    )
+
+
 def test_e2_every_two_chunk_split() -> None:
     payloads = [b"CH1:12.5", b"", b"\x00\xffOK"]
     wire = b"".join(_wire(payload) for payload in payloads)
@@ -233,6 +240,18 @@ def test_e4_threaded_early_close(station: Station, wire: bytes) -> None:
     with pytest.raises(ConnectionError):
         request(sock, b"STATUS?")
     assert received.get(timeout=2.0) == b"STATUS?"
+
+
+def test_e4_accepts_reply_at_size_limit() -> None:
+    reply = b"T" * 1_000_000
+    sock = ScriptedSocket([_wire(reply)])
+    command = b"Q" * 1_000_001
+    assert request(sock, command) == reply, (
+        "request() with a 1,000,001-byte command and 1,000,000-byte reply: expected the entire reply."
+    )
+    assert sock.sent == [_wire(command)], (
+        "request() with a 1,000,001-byte command: expected the full command in a single frame."
+    )
 
 
 def test_e4_reject_oversized_reply_before_reading_body(station: Station) -> None:

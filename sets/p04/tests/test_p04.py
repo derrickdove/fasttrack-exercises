@@ -31,12 +31,15 @@ def _message(call: str, expected: object, got: object) -> str:
     return message
 
 
-@pytest.mark.parametrize("text", [" Ready\nCheck cable\n", "", "No final newline"])
+@pytest.mark.parametrize("text", [" Ready\nCheck cable\n", "", "No final newline", " Prêt 🧪\n測定完了\n"])
 def test_e1_reads_all_text(tmp_path: Path, text: str) -> None:
     path = tmp_path / "note.txt"
     path.write_text(text, encoding="utf-8")
+    before = path.read_bytes()
     got = read_note(str(path))
     assert got == text, _message(f"read_note({str(path)!r})", text, got)
+    after = path.read_bytes()
+    assert after == before, _message(f"read_note({str(path)!r}) file bytes after reading", before, after)
 
 
 @pytest.mark.parametrize(
@@ -46,16 +49,20 @@ def test_e1_reads_all_text(tmp_path: Path, text: str) -> None:
         ("", []),
         ("\n\n", []),
         ("5.0\n5.0", ["5.0", "5.0"]),
+        ("  Température\n\n 測定 🧪  \n", ["Température", "測定 🧪"]),
     ],
 )
 def test_e2_strips_and_skips_blanks(tmp_path: Path, text: str, expected: list[str]) -> None:
     path = tmp_path / "log.txt"
     path.write_text(text, encoding="utf-8")
+    before = path.read_bytes()
     got = clean_lines(str(path))
     assert got == expected, _message(f"clean_lines({str(path)!r})", expected, got)
+    after = path.read_bytes()
+    assert after == before, _message(f"clean_lines({str(path)!r}) file bytes after reading", before, after)
 
 
-@pytest.mark.parametrize("lines", [["Connect meter", "Start run"], ["Stop run"], []])
+@pytest.mark.parametrize("lines", [["Connect meter", "Start run"], ["Stop run"], ["Vérifier la sonde 🧪", "測定"], []])
 def test_e3_creates_checklist(tmp_path: Path, lines: list[str]) -> None:
     path = tmp_path / "check.txt"
     before = lines.copy()
@@ -92,13 +99,17 @@ def test_e3_replaces_old_text(tmp_path: Path, lines: list[str], expected: str) -
          [{"channel": "CH1", "voltage": "2.5"}, {"channel": "CH2", "voltage": "0"}]),
         ("channel,voltage\n", []),
         ("operator,status\nLee,ready\n", [{"operator": "Lee", "status": "ready"}]),
+        ('opérateur,état\nZoë,"prêt, vérifié"\n', [{"opérateur": "Zoë", "état": "prêt, vérifié"}]),
     ],
 )
 def test_e4_reads_csv_rows(tmp_path: Path, text: str, expected: list[dict[str, str]]) -> None:
     path = tmp_path / "table.csv"
     path.write_text(text, encoding="utf-8")
+    before = path.read_bytes()
     got = read_csv(str(path))
     assert got == expected, _message(f"read_csv({str(path)!r})", expected, got)
+    after = path.read_bytes()
+    assert after == before, _message(f"read_csv({str(path)!r}) file bytes after reading", before, after)
 
 
 @pytest.mark.parametrize("text,expected", [("2.5", 2.5), ("0", 0.0), ("-1.25", -1.25)])
@@ -133,12 +144,15 @@ def test_e6_error_names_bad_channel(channel: int) -> None:
         assert False, _message(call, f"ValueError with {channel} in its message", got)
 
 
-@pytest.mark.parametrize("text,expected", [(" CH1 \n\nCH2\n", ["CH1", "CH2"]), ("", [])])
+@pytest.mark.parametrize("text,expected", [(" CH1 \n\nCH2\n", ["CH1", "CH2"]), ("", []), (" Réglé 🧪 \n", ["Réglé 🧪"])])
 def test_e7_reads_present_log(tmp_path: Path, text: str, expected: list[str]) -> None:
     path = tmp_path / "log.txt"
     path.write_text(text, encoding="utf-8")
+    before = path.read_bytes()
     got = optional_lines(str(path))
     assert got == expected, _message(f"optional_lines({str(path)!r})", expected, got)
+    after = path.read_bytes()
+    assert after == before, _message(f"optional_lines({str(path)!r}) file bytes after reading", before, after)
 
 
 def test_e7_missing_file_returns_empty_list(tmp_path: Path) -> None:
@@ -191,14 +205,18 @@ def test_e8_round_trip() -> None:
 @pytest.mark.parametrize("name,present,suffix", [("run.txt", True, ".txt"), ("missing.json", False, ".json"), ("README", True, "")])
 def test_e9_file_metadata(tmp_path: Path, name: str, present: bool, suffix: str) -> None:
     path = tmp_path / name
+    contents = "État du poste 🧪\n".encode("utf-8")
     if present:
-        path.write_text("station note\n", encoding="utf-8")
+        path.write_bytes(contents)
     got = file_details(str(path))
     expected = {"name": name, "suffix": suffix, "exists": present}
     call = f"file_details({str(path)!r})"
     assert got == expected, _message(call, expected, got)
     assert isinstance(got["exists"], bool), _message(call + " exists value", f"bool {present}", got["exists"])
     assert path.exists() == present, _message(call + " file exists afterward", present, path.exists())
+    if present:
+        after = path.read_bytes()
+        assert after == contents, _message(call + " file bytes afterward", contents, after)
 
 
 @pytest.mark.parametrize(
@@ -208,6 +226,7 @@ def test_e9_file_metadata(tmp_path: Path, name: str, present: bool, suffix: str)
         ("", {"good": 0, "bad": 0}),
         ("\n\n", {"good": 0, "bad": 0}),
         ("ERROR\nWAIT\n", {"good": 0, "bad": 2}),
+        ("1.25\n測定エラー\n", {"good": 1, "bad": 1}),
         (" 3.5 \n-1.0\n3.5", {"good": 3, "bad": 0}),
         ("0\n0\nBAD\nBAD\n", {"good": 2, "bad": 2}),
     ],
@@ -215,8 +234,11 @@ def test_e9_file_metadata(tmp_path: Path, name: str, present: bool, suffix: str)
 def test_e10_counts_each_nonblank_line(tmp_path: Path, text: str, expected: dict[str, int]) -> None:
     path = tmp_path / "run.txt"
     path.write_text(text, encoding="utf-8")
+    before = path.read_bytes()
     got = count_readings(str(path))
     assert got == expected, _message(f"count_readings({str(path)!r})", expected, got)
+    after = path.read_bytes()
+    assert after == before, _message(f"count_readings({str(path)!r}) file bytes after reading", before, after)
 
 
 @pytest.mark.parametrize(

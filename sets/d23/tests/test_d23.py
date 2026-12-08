@@ -9,6 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from starter import tcp_instrument
 from starter.tcp_instrument import TcpInstrument
 
 
@@ -137,6 +138,21 @@ def test_e1_connects_with_timeout_and_closes(instrument_server, monkeypatch, tim
         client.close()
     client.close()
     assert closed.wait(1.0), "close() must release the station's TCP connection"
+
+
+@pytest.mark.parametrize("failure", [ConnectionRefusedError("station unavailable"), TimeoutError("connect timed out")])
+def test_e1_propagates_connection_error(monkeypatch: pytest.MonkeyPatch, failure: OSError) -> None:
+    connect = Mock(side_effect=failure)
+    original = socket.create_connection
+    for name, value in vars(tcp_instrument).items():
+        if value is original:
+            monkeypatch.setattr(tcp_instrument, name, connect)
+    monkeypatch.setattr(socket, "create_connection", connect)
+    with pytest.raises(type(failure)) as caught:
+        TcpInstrument("127.0.0.1", 42000, timeout=0.3)
+    assert caught.value is failure, (
+        f"TcpInstrument('127.0.0.1', 42000, timeout=0.3): expected original {failure!r}."
+    )
 
 
 def test_e1_context_returns_self_and_closes(instrument_server) -> None:

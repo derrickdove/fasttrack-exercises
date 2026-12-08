@@ -54,6 +54,22 @@ def test_e1_entry_and_normal_exit(psu: FakePSU) -> None:
     assert psu.events == [("measurement",), ("output", 2, False), ("output", 1, False)]
 
 
+@pytest.mark.parametrize("block_raises", [False, True])
+def test_e1_successful_cleanup_returns_false(psu: FakePSU, block_raises: bool) -> None:
+    guard = OutputGuard(psu, [2, 1])
+    guard.__enter__()
+    if block_raises:
+        try:
+            raise OSError("measurement failed")
+        except OSError as error:
+            result = guard.__exit__(type(error), error, error.__traceback__)
+    else:
+        result = guard.__exit__(None, None, None)
+    assert result is False, (
+        f"OutputGuard(psu, [2, 1]).__exit__ with block_raises={block_raises}: expected False, got {result!r}."
+    )
+
+
 @pytest.mark.parametrize("cleanup_fails", [False, True])
 def test_e1_preserves_block_error_and_continues_cleanup(psu: FakePSU, cleanup_fails: bool) -> None:
     original = OSError("measurement failed")

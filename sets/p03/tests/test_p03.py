@@ -47,6 +47,17 @@ def test_e1_append_readings(
     )
 
 
+def test_e1_returns_a_new_list_each_time() -> None:
+    first = make_readings(1.0, 2.0, 3.0)
+    second = make_readings(4.0, 5.0, 6.0)
+    assert first is not second, (
+        "make_readings(4.0, 5.0, 6.0): expected a different list from make_readings(1.0, 2.0, 3.0)."
+    )
+    assert first == [1.0, 2.0, 3.0], _failure(
+        "make_readings(1.0, 2.0, 3.0) result after a second call", [1.0, 2.0, 3.0], first
+    )
+
+
 @pytest.mark.parametrize("values,expected", [([2.5, 4.0, 3.0], 3.0), ([7.5], 7.5)])
 def test_e2_last_reading(values: list[float], expected: float) -> None:
     before = values.copy()
