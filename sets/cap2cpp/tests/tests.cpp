@@ -2,9 +2,16 @@
 #include "sample_session.h"
 
 #include <array>
+#include <cstdint>
 #include <ostream>
 #include <stdexcept>
 #include <string_view>
+
+struct SampleBufferTestAccess {
+    static const std::vector<double>& slots(const SampleBuffer& buffer) {
+        return buffer.samples_;
+    }
+};
 
 namespace {
 class FakeSupply : public Supply {
@@ -66,6 +73,39 @@ TEST_CASE("E1 keep the newest samples and compute their mean") {
     CHECK(buffer.latest() == 3.5);
     CHECK(buffer.mean() == doctest::Approx(3.25));
     CHECK_THROWS_AS(buffer.at(3), std::out_of_range);
+}
+
+TEST_CASE("E1 overwrite one physical slot without shifting retained samples") {
+    for (const std::size_t capacity : {3u, 11u}) {
+        CAPTURE(capacity);
+        SampleBuffer buffer(capacity);
+        for (std::size_t sample = 0; sample < capacity; ++sample) {
+            buffer.push(static_cast<double>(sample));
+        }
+        REQUIRE_MESSAGE(buffer.size() == capacity, "Expected the buffer to be full after filling it");
+
+        for (std::size_t sample = capacity; sample < 3 * capacity; ++sample) {
+            CAPTURE(sample);
+            const auto& slots = SampleBufferTestAccess::slots(buffer);
+            const auto before = slots;
+            const auto originalStorage = reinterpret_cast<std::uintptr_t>(slots.data());
+            buffer.push(static_cast<double>(sample));
+            const auto& after = SampleBufferTestAccess::slots(buffer);
+            CHECK_MESSAGE(reinterpret_cast<std::uintptr_t>(after.data()) == originalStorage,
+                          "Overwriting should keep the existing vector storage");
+            REQUIRE_MESSAGE(after.size() == before.size(), "Overwriting should keep the number of slots");
+            std::size_t changed = 0;
+            for (std::size_t slot = 0; slot < after.size(); ++slot) {
+                changed += before[slot] != after[slot];
+            }
+            CHECK_MESSAGE(changed == 1, "Expected exactly one physical slot to change");
+            REQUIRE(buffer.size() == capacity);
+            for (std::size_t index = 0; index < capacity; ++index) {
+                CAPTURE(index);
+                CHECK(buffer.at(index) == static_cast<double>(sample + 1 - capacity + index));
+            }
+        }
+    }
 }
 
 TEST_CASE("E2 report failures by logical index after wrapping") {

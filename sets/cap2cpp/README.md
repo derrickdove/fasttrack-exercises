@@ -18,7 +18,7 @@ Keep the most recent station readings in an owning ring buffer, check them again
 
 **Signatures:** `explicit SampleBuffer(std::size_t capacity)`, `void push(double sample)`, `std::size_t size() const`, `double latest() const`, `double at(std::size_t index) const`, `double mean() const`.
 
-**Contract:** Capacity must be positive. Zero throws `std::invalid_argument`. Each push past capacity overwrites the oldest sample. Report the retained count, newest value, and mean of retained values. For the mean, assume finite samples and a sum that fits in a `double`. Both `latest()` and `mean()` throw `std::logic_error` when empty. `at(0)` reads the oldest retained sample, and any index at or beyond `size()` throws `std::out_of_range`.
+**Contract:** Capacity must be positive. Zero throws `std::invalid_argument`. Once full, each push replaces the oldest sample in its existing vector slot. Leave the other slots in place. Report the retained count, newest value, and mean of retained values. For the mean, assume finite samples and a sum that fits in a `double`. Both `latest()` and `mean()` throw `std::logic_error` when empty. `at(0)` reads the oldest retained sample, and any index at or beyond `size()` throws `std::out_of_range`.
 
 **Milestone:** With capacity 2, pushing 1, 3, and 8 leaves 3 and 8, with mean 5.5. Keep a write position you can wrap back to zero.
 
@@ -44,5 +44,5 @@ Write at least 3 of your own doctest cases in `tests/tests_mine.cpp`. Include `d
 
 ## Say it aloud
 
-- Why can a ring buffer overwrite its oldest sample in constant time?
+- How does replacing a single slot let a ring buffer overwrite its oldest sample in constant time?
 - Where does the supply get turned off when a read throws?

@@ -14,7 +14,7 @@ A test bench keeps readings in sorted order. Write helpers that find a reading, 
 
 ## New idea
 
-A scan can check all `n` readings, which takes **O(n) time**. In a sorted list you can check the middle reading and rule out half the remaining indexes at each step. That gives **O(log n) time** and **O(1) extra space** for a loop. E1 and E2 count comparisons on large inputs.
+A scan can check all `n` readings, which takes **O(n) time**. In a sorted list you can check the middle reading and rule out half the remaining indexes at each step. That gives **O(log n) time** and **O(1) extra space** for a loop. E1 and E2 count comparisons on large inputs. E2 also checks that the search avoids a full input copy.
 
 Say what `lo` and `hi` mean before writing the loop. With a half-open range `[lo, hi)`, any remaining match is at or after `lo` and strictly before `hi`. At the start, `hi` can be the list length. When `lo == hi`, the range is empty. Check that each update shrinks the range, even when only one candidate remains.
 

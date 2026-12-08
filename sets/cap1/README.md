@@ -68,9 +68,13 @@ errors may propagate. Choose a report path separate from the input files.
 - **25 min** — Implement E3 and run the sample from the repository root.
 - **25 min** — Write and run at least five distinct `test_e3_*` functions in
   `tests/test_mine.py`. In each collected test, assert a result from
-  `starter.bench_checker` or use `pytest.raises` around a call to it. One
-  parametrized function counts once. Try a header-only file, a run with only
-  rejections, infinity, equal limits, or a report written over an old one.
+  `starter.bench_checker` or use `pytest.raises` around a call to it. You can
+  put the assertion in a module-level helper in the same file or assert on a
+  starter result returned by such a helper or a pytest fixture. The assertion
+  must run and check an expected result. Assertions such as `assert True` and
+  `assert result == result` earn no credit. Each function counts once, and all
+  of its collected cases must pass. Try a quoted channel containing a comma, equal limits, or a report
+  with several out-of-range readings.
 - **10 min** — Run the full set and demo it out loud.
 
 Run progressively with `python -m pytest sets/cap1/tests/test_e1_inputs.py -q`

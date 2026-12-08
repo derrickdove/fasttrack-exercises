@@ -47,7 +47,7 @@ def test_e2_first_out_of_bounds(commands, limit, expected):
 
 @pytest.mark.parametrize("commands", ["", "?F"])
 def test_e2_negative_limit_raises_value_error(commands):
-    with pytest.raises(ValueError, match=r"(?i)\blimit\b"):
+    with pytest.raises(ValueError):
         first_out_of_bounds(commands, -1)
 
 

@@ -1,7 +1,7 @@
 #include "duplicates.h"
 
 // E1
-bool has_duplicate(const std::vector<int>& /*readings*/) {
+bool has_duplicate(const std::vector<Reading>& /*readings*/) {
     return false;
 }
 

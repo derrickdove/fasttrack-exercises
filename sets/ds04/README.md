@@ -18,7 +18,7 @@ A stack gives you back the last item you put in. With a Python list, use `stack.
 
 To find a later higher reading, you could look right from each index. On descending input you check all `n × (n - 1) / 2` pairs. That's **O(n²) time**.
 
-A **monotonic stack** keeps readings in order as you scan. In E3, keep indexes whose readings are still waiting. The readings on the stack go from larger to smaller or equal. A new reading can resolve several of those indexes. Each index goes on the stack once and comes off at most once, so the whole scan takes **O(n) time** and **O(n) extra space**. E3 includes a timed check with 100,000 descending readings.
+A **monotonic stack** keeps readings in order as you scan. In E3, keep indexes whose readings are still waiting. The readings on the stack go from larger to smaller or equal. A new reading can resolve several of those indexes. Each index goes on the stack once and comes off at most once, so the whole scan takes **O(n) time** and **O(n) extra space**. E3 counts comparisons on descending readings.
 
 Try saying this out loud. “Each index is an unanswered question. I only push it once and can only pop it once, so even if one reading pops several indexes, the total work is linear.”
 

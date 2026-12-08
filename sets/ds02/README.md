@@ -18,7 +18,7 @@ A Python dictionary maps each key to a value. Like a set, it uses the key's **ha
 
 Choose what the value should store. A fault code can map to a count, a reading can map to an earlier index, and a channel can map to a list of samples.
 
-Let `n` be the number of readings. A nested loop looking for a pair may check `n × (n - 1) / 2` pairs. That's **O(n²)** time. With a dictionary, you can look up the reading you need at each step and scan once. That's **O(n) average time** and **O(n) extra space** when the readings are all distinct. E2 includes a timed check with 300,000 readings and no matching pair.
+Let `n` be the number of readings. A nested loop looking for a pair may check `n × (n - 1) / 2` pairs. That's **O(n²)** time. With a dictionary, you can look up the reading you need at each step and scan once. That's **O(n) average time** and **O(n) extra space** when the readings are all distinct. The tests count work on shuffled fault codes in E1 and readings with a late match in E2.
 
 Try saying this out loud. “For each reading, I use the target to work out the value I still need. I can look it up in constant time on average. I make one pass, and I may store one index per reading.”
 

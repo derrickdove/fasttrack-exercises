@@ -16,7 +16,7 @@ A test bench runs commands for its instruments, keeps its most recent readings, 
 
 A queue is **first in, first out (FIFO)**. Add a new item at the back and take the oldest waiting item from the front. Import `deque` from `collections`, then use `append(x)` at the back and `popleft()` at the front. Each operation takes **O(1) time**. Check that the queue has an item before calling `popleft()`.
 
-With a list, `pop(0)` shifts every remaining item one place left. Draining a list of `n` items shifts `(n - 1) + (n - 2) + ... + 1` items in total. That's **O(n²)** time. Draining a deque takes **O(n)** time. E1 checks CPU time on 250,000 commands, both with and without retries.
+With a list, `pop(0)` shifts every remaining item one place left. Draining a list of `n` items shifts `(n - 1) + (n - 2) + ... + 1` items in total. That's **O(n²)** time. Draining a deque takes **O(n)** time. E1 checks execution order and counts reads of large batches, both with and without retries.
 
 A deque with `maxlen` drops its oldest item automatically when you append to a full buffer. A queue can also give each job a turn. Take a job from the front, give it some time, and put unfinished work at the back.
 

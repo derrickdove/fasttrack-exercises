@@ -16,7 +16,7 @@ A test bench records readings and fault codes in the order they arrive. Write he
 
 A **window** is a consecutive part of a list. Track it with its left and right indexes, both included. Its length is `right - left + 1`.
 
-In a fixed-size window, the same number of items stays inside as the window moves. To keep a running sum, subtract the item leaving on the left and add the item arriving on the right. Adding all `k` readings again at each position takes **O((n - k + 1) × k)** time. Keeping the sum takes **O(n)** time and **O(1)** extra space. E1 counts reads on a wide window.
+In a fixed-size window, the same number of items stays inside as the window moves. To keep a running sum, subtract the item leaving on the left and add the item arriving on the right. Adding all `k` readings again at each position takes **O((n - k + 1) × k)** time. Keeping the sum takes **O(n)** time and **O(1)** extra space. E1 checks reads and extra memory on wide windows.
 
 A variable-size window grows to include a new item and shrinks when a rule breaks. A dictionary can track counts of items currently inside. Decrement the count when an item leaves and delete its entry at zero. For E3, a dictionary of most recent positions lets you move the left edge directly past a repeat.
 

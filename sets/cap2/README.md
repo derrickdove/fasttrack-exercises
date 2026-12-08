@@ -83,9 +83,13 @@ and joins its thread.
 
 Add at least five distinct `test_e3_*` functions to `tests/test_mine.py`. In
 each collected test, assert a result from `starter.bench_station` or use
-`pytest.raises` around a call to it. One parametrized function counts once.
-Try invalid voltage, the lower measurement boundary, or a body exception
-during cleanup. Use temporary files for configs. Allow two seconds for TCP
+`pytest.raises` around a call to it. You can put the assertion in a module-level
+helper in the same file or assert on a starter result returned by such a helper
+or a pytest fixture. The assertion must run and check an expected result.
+Assertions such as `assert True` and `assert result == result` earn no credit.
+Each function counts once, and all of its collected cases must pass. Try closing twice, running the station
+at zero volts, or passing an invalid config setpoint. Use temporary files for
+configs. Allow two seconds for TCP
 success checks and use short deadlines for intentional timeout checks.
 
 From the repo root, run the tests as you complete each milestone.

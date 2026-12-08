@@ -16,14 +16,14 @@ Hash-table lookups and insertions take O(1) time on average. A single scan does 
 
 ## E1 - Flag a repeated reading (~8 min)
 
-`bool has_duplicate(const std::vector<int>& readings)`
+`bool has_duplicate(const std::vector<Reading>& readings)`
 
-Return true if any reading occurs twice or more. Empty and single-element vectors return false. Use a set for O(n) average time. For example, `has_duplicate({12, -2, 12})` returns true.
+Return true if any reading occurs twice or more. Empty and single-element vectors return false. Use a hash set for O(n) average time. The supplied `Reading` type wraps an integer and counts hashing and comparisons so tests can check work without a timer. Integer literals in the examples convert to readings automatically. For example, `has_duplicate({12, -2, 12})` returns true.
 
 **If you're stuck**
 
 1. What do you need to remember about the readings that came before this one?
-2. Scan once and store earlier readings in a `std::unordered_set<int>`.
+2. Scan once and store earlier readings in a `std::unordered_set<Reading>`.
 3. Check membership before inserting. A hit lets you return immediately.
 
 ## E2 - Report the first fault code to recur (~9 min)

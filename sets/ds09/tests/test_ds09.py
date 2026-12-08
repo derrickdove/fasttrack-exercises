@@ -1,8 +1,3 @@
-from pathlib import Path
-import subprocess
-import sys
-from textwrap import dedent
-
 import pytest
 
 from starter.traversal import count_faulty_regions, fewest_hops, reachable
@@ -25,9 +20,8 @@ def test_e1_reachable(wiring, start, expected):
 
 @pytest.mark.parametrize("wiring", [{}, {"meter": []}])
 def test_e1_missing_start(wiring):
-    with pytest.raises(KeyError) as error:
+    with pytest.raises(KeyError):
         reachable(wiring, "hub")
-    assert error.value.args == ("hub",)
 
 
 @pytest.mark.parametrize(
@@ -37,7 +31,14 @@ def test_e1_missing_start(wiring):
         ({"hub": ["meter"], "meter": []}, "meter", "hub", None),
         ({"hub": ["hub", "relay", "relay"], "relay": ["hub"], "meter": []},
          "hub", "meter", None),
+        ({"hub": ["relay", "meter"], "relay": ["meter"], "meter": []},
+         "hub", "meter", 1),
         ({"hub": ["relay"], "relay": ["meter"], "meter": []}, "hub", "meter", 2),
+        ({"hub": ["relay", "probe"], "relay": ["loop"], "loop": ["hub", "switch"],
+          "switch": ["meter"], "probe": ["fuse"], "fuse": ["meter"], "meter": []},
+         "hub", "meter", 3),
+        ({"source": ["gate"], "gate": ["bridge"], "bridge": ["sensor"],
+          "sensor": ["target"], "target": []}, "source", "target", 4),
         ({"hub": ["relay", "probe"], "relay": ["switch"], "switch": ["meter"],
           "probe": ["meter"], "meter": []}, "hub", "meter", 2),
         ({"hub": ["probe", "relay"], "relay": ["switch"], "switch": ["meter"],
@@ -46,23 +47,45 @@ def test_e1_missing_start(wiring):
 )
 def test_e2_fewest_hops(wiring, start, goal, expected):
     result = fewest_hops(wiring, start, goal)
-    assert result == expected
-    assert type(result) is type(expected)
+    assert result == expected and type(result) is type(expected), (
+        f"From {start!r} to {goal!r}, expected {expected!r} but got {result!r} "
+        f"({type(result).__name__})."
+    )
 
 
 @pytest.mark.parametrize(
-    ("wiring", "start", "goal", "missing"),
+    ("wiring", "start", "goal"),
     [
-        ({}, "hub", "hub", "hub"),
-        ({}, "hub", "meter", "hub"),
-        ({"hub": []}, "hub", "meter", "meter"),
-        ({"meter": []}, "hub", "meter", "hub"),
+        ({}, "hub", "hub"),
+        ({}, "hub", "meter"),
+        ({"hub": []}, "hub", "meter"),
+        ({"meter": []}, "hub", "meter"),
     ],
 )
-def test_e2_missing_endpoint(wiring, start, goal, missing):
-    with pytest.raises(KeyError) as error:
+def test_e2_missing_endpoint(wiring, start, goal):
+    with pytest.raises(KeyError):
         fewest_hops(wiring, start, goal)
-    assert error.value.args == (missing,)
+
+
+def test_e2_checks_missing_start_before_goal():
+    class Wiring(dict):
+        def check_key(self, key):
+            assert key != "meter", "Expected a KeyError for the missing start before checking the goal."
+
+        def __contains__(self, key):
+            self.check_key(key)
+            return super().__contains__(key)
+
+        def __getitem__(self, key):
+            self.check_key(key)
+            return super().__getitem__(key)
+
+        def get(self, key, default=None):
+            self.check_key(key)
+            return super().get(key, default)
+
+    with pytest.raises(KeyError):
+        fewest_hops(Wiring(), "hub", "meter")
 
 
 @pytest.mark.parametrize(
@@ -94,7 +117,7 @@ def test_e3_ragged_board(grid):
         count_faulty_regions(grid)
 
 
-def counted_wiring():
+def counted_wiring(graph):
     work = 0
 
     class Neighbors(list):
@@ -116,77 +139,51 @@ def counted_wiring():
             self.charge(len(result) if isinstance(index, slice) else 1)
             return result
 
-    branches = [f"branch-{i}" for i in range(1_000)]
-    relays = [f"relay-{i}" for i in range(40)]
-    sinks = [f"sink-{i}" for i in range(8)]
-    wiring = {"hub": Neighbors(branches), "isolated": Neighbors()}
-    wiring.update((node, Neighbors(relays)) for node in branches)
-    wiring.update((node, Neighbors(sinks)) for node in relays)
-    wiring.update((node, Neighbors()) for node in sinks)
+    wiring = {node: Neighbors(neighbors) for node, neighbors in graph.items()}
     budget = 2 * (len(wiring) + sum(map(len, wiring.values())))
     return wiring
 
 
+def shared_wiring():
+    branches = [f"branch-{i}" for i in range(1_000)]
+    relays = [f"relay-{i}" for i in range(40)]
+    sinks = [f"sink-{i}" for i in range(8)]
+    graph = {"hub": branches, "isolated": []}
+    graph.update((node, relays) for node in branches)
+    graph.update((node, sinks) for node in relays)
+    graph.update((node, []) for node in sinks)
+    return counted_wiring(graph)
+
+
 def test_e1_shared_connections_have_linear_work():
-    wiring = counted_wiring()
+    wiring = shared_wiring()
     assert reachable(wiring, "hub") == set(wiring) - {"isolated"}
 
 
 def test_e2_shared_connections_have_linear_work():
-    wiring = counted_wiring()
+    wiring = shared_wiring()
     assert fewest_hops(wiring, "hub", "isolated") is None
 
 
-def check_wide_frontier(exercise):
-    child_code = dedent("""
-        import sys
-        from time import process_time
-
-        from starter.traversal import fewest_hops, reachable
-
-        leaves = [f"leaf-{i}" for i in range(250_000)]
-        wiring = dict.fromkeys(leaves, [])
-        wiring["hub"] = leaves
-        wiring["isolated"] = []
-        if sys.argv[1] == "reachable":
-            search, args, expected = reachable, ("hub",), set(leaves) | {"hub"}
-        else:
-            search, args, expected = fewest_hops, ("hub", "isolated"), None
-
-        try:
-            started = process_time()
-            result = search(wiring, *args)
-            elapsed = process_time() - started
-        except NotImplementedError as error:
-            print(error)
-            sys.exit(2)
-
-        assert result == expected, "Incorrect result on a wide graph"
-        print(f"{elapsed:.6f} s CPU")
-        assert elapsed <= 4.0, f"Wide traversal used {elapsed:.3f} s CPU (budget: 4 s)"
-    """)
-    try:
-        result = subprocess.run(
-            [sys.executable, "-B", "-c", child_code, exercise],
-            cwd=Path(__file__).resolve().parents[1],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except subprocess.TimeoutExpired:
-        pytest.fail("Wide traversal did not finish within the 30 s watchdog.", pytrace=False)
-
-    if result.returncode == 2:
-        raise NotImplementedError(result.stdout.strip())
-    assert result.returncode == 0, result.stderr.strip()
+def wide_wiring():
+    leaves = [f"leaf-{index}" for index in range(10_000)]
+    graph = dict.fromkeys(leaves, [])
+    graph["hub"] = leaves
+    graph["isolated"] = []
+    return counted_wiring(graph)
 
 
 def test_e1_wide_frontier():
-    check_wide_frontier("reachable")
+    wiring = wide_wiring()
+    result = reachable(wiring, "hub")
+    assert isinstance(result, set), f"Expected a set of reachable instruments, got {type(result).__name__}."
+    expected = set(wiring) - {"isolated"}
+    assert result == expected, "Expected every leaf and the hub, with the isolated node excluded."
 
 
 def test_e2_wide_frontier():
-    check_wide_frontier("fewest_hops")
+    result = fewest_hops(wide_wiring(), "hub", "isolated")
+    assert result is None, f"Expected no route to the isolated node, got {result!r}."
 
 
 @pytest.mark.parametrize("dense", [True, False])

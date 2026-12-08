@@ -1,4 +1,3 @@
-import socket
 from unittest.mock import Mock
 
 import pytest
@@ -13,27 +12,29 @@ def test_e1_idn_over_tcp():
             assert instrument.query("*IDN?") == SimInstrument.IDN
 
 
-def test_e1_fragments_and_surplus_bytes(monkeypatch):
+def test_e1_fragments_and_surplus_bytes(patch_create_connection):
     sock = Mock()
-    sock.recv.side_effect = [b"  Ben", b"ch \n4.2\n"]
+    sock.recv.side_effect = [b"  Caf\xc3", b"\xa9 \n4.2\n"]
     connect = Mock(return_value=sock)
-    monkeypatch.setattr(socket, "create_connection", connect)
+    patch_create_connection(connect)
     instrument = Instrument("127.0.0.1", 12345, timeout=0.4, max_voltage=5)
 
-    instrument.write("OUTP ON")
-    assert instrument.query("*IDN?") == "  Bench "
-    assert instrument.query("VOLT?") == "4.2"
-    assert sock.recv.call_count == 2
-    assert [call.args[0] for call in sock.sendall.call_args_list] == [
-        b"OUTP ON\n", b"*IDN?\n", b"VOLT?\n",
-    ]
+    instrument.write("ÉTAT")
+    reply = instrument.query("ÉTAT?")
+    assert reply == "  Café ", f"Expected the UTF-8 reply '  Café ', got {reply!r}."
+    surplus = instrument.query("VOLT?")
+    assert surplus == "4.2", f"Expected the buffered reply '4.2', got {surplus!r}."
+    assert sock.recv.call_count == 2, f"Expected two socket reads, got {sock.recv.call_count}."
+    expected = [b"\xc3\x89TAT\n", b"\xc3\x89TAT?\n", b"VOLT?\n"]
+    sent = [call.args[0] for call in sock.sendall.call_args_list]
+    assert sent == expected, f"Expected UTF-8 commands with one LF each {expected!r}, got {sent!r}."
     connect.assert_called_once_with(("127.0.0.1", 12345), timeout=0.4)
 
 
-def test_e1_eof_before_lf_is_connection_error(monkeypatch):
+def test_e1_eof_before_lf_is_connection_error(patch_create_connection):
     sock = Mock()
     sock.recv.side_effect = [b"partial reply", b""]
-    monkeypatch.setattr(socket, "create_connection", Mock(return_value=sock))
+    patch_create_connection(Mock(return_value=sock))
 
     with Instrument("127.0.0.1", 12345, timeout=0.4, max_voltage=5) as instrument:
         with pytest.raises(ConnectionError):

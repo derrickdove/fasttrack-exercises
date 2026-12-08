@@ -18,7 +18,7 @@ A test bench collects readings from several channels and records when faults are
 
 If you compare every fault window with every later window, then `n` separate windows take `n × (n - 1) / 2` comparisons. That's **O(n²)** time. Sort by start time and you can compare each window with just the current merged window. Once the next start is past the current end, all later starts are past it too.
 
-Sorting takes **O(n log n)** time in the worst case and the scan takes **O(n)**. The sorted copy and result can each hold up to **n** windows, so space is **O(n)**. E2 includes a timed check with 50,000 separate windows.
+Sorting takes **O(n log n)** time in the worst case and the scan takes **O(n)**. The sorted copy and result can each hold up to **n** windows, so space is **O(n)**. E2 checks endpoint comparisons and extra memory on separate windows.
 
 Try saying this out loud. “I sort by start, then scan once. A later start can only overlap the window I’m still building. The sort dominates, so the total is O of n log n time.”
 

@@ -1,7 +1,5 @@
-from pathlib import Path
-import subprocess
-import sys
-from textwrap import dedent
+from random import Random
+import tracemalloc
 
 import pytest
 
@@ -49,45 +47,68 @@ def test_e2_merge_windows(windows, expected):
     assert windows == original
 
 
-def test_e2_fast_on_separate_windows():
-    child_code = dedent("""
-        from random import Random
-        import sys
-        from time import perf_counter
+def test_e2_work_on_shuffled_separate_windows():
+    size = 2_048
+    budget = 24 * size
+    comparisons = 0
 
-        from starter.windows import merge_windows
+    def counted(method):
+        def compare(self, other):
+            nonlocal comparisons
+            comparisons += 1
+            assert comparisons <= budget, (
+                f"Expected at most {budget:,} endpoint comparisons; observed {comparisons:,}."
+            )
+            return method(self, other)
 
-        expected = [(3 * i, 3 * i + 1) for i in range(50_000)]
-        windows = expected.copy()
-        Random(2026).shuffle(windows)
-        try:
-            started = perf_counter()
-            result = merge_windows(windows)
-            elapsed = perf_counter() - started
-        except NotImplementedError as error:
-            print(error)
-            sys.exit(2)
+        return compare
 
-        assert elapsed < 1.0, f"Merging 50,000 separate windows took {elapsed:.3f} s (1 s limit)"
-        assert result == expected, "50,000 separate windows should just be sorted"
-    """)
+    methods = ("__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__")
+    operations = {name: counted(getattr(int, name)) for name in methods}
+    endpoint = type("Endpoint", (int,), {**operations, "__hash__": int.__hash__})
+    expected = [(3 * i, 3 * i + 1) for i in range(size)]
+    windows = [(endpoint(start), endpoint(end)) for start, end in expected]
+    Random(2026).shuffle(windows)
+
+    result = merge_windows(windows)
+
+    # Compare plain integers so this assertion does not spend the function's budget.
+    actual = [(int(start), int(end)) for start, end in result]
+    assert actual == expected, "Expected every separate window back in start order."
+
+
+def _measure_peak(call, *args):
+    if tracemalloc.is_tracing():
+        return call(*args), None
+
+    tracemalloc.start()
     try:
-        result = subprocess.run(
-            [sys.executable, "-B", "-c", child_code],
-            cwd=Path(__file__).resolve().parents[1],
-            shell=False,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=30,
-        )
-    except subprocess.TimeoutExpired:
-        pytest.fail("The merge test child did not finish within 30 s.", pytrace=False)
+        tracemalloc.reset_peak()
+        baseline, _ = tracemalloc.get_traced_memory()
+        result = call(*args)
+        _, peak = tracemalloc.get_traced_memory()
+        return result, peak - baseline
+    finally:
+        tracemalloc.stop()
 
-    # Keep the unfinished exercise recognizable to the set verifier.
-    if result.returncode == 2:
-        raise NotImplementedError(result.stdout.strip())
-    assert result.returncode == 0, result.stderr.strip()
+
+def test_e2_uses_linear_space():
+    merge_windows([(4, 5), (0, 1)])
+
+    def measure(size):
+        expected = [(512 * i, 512 * i + 256) for i in range(size)]
+        windows = expected[::-1]
+        result, peak = _measure_peak(merge_windows, windows)
+        assert result == expected, "Expected every separate window back in start order."
+        return peak
+
+    small = measure(2_048)
+    large = measure(8_192)
+    if small is not None and large is not None:
+        assert large <= 6 * small + 65_536, (
+            f"With four times as many windows, peak extra memory grew from {small:,} to {large:,} bytes. "
+            "Keep only a sorted copy and a single result list."
+        )
 
 
 @pytest.mark.parametrize("windows", [[(2, 1)], [(0, 10), (5, 4)]])

@@ -28,9 +28,7 @@ def test_e1_pair_in_sorted(readings, target, pairs):
     assert readings == original
 
 
-def test_e1_work_when_no_pair_matches():
-    size = 4_096
-    budget = 4 * size
+def _counted_pair_readings(values, budget):
     operations = 0
 
     def record_operation():
@@ -53,8 +51,49 @@ def test_e1_work_when_no_pair_matches():
             record_operation()
             return super().__eq__(other)
 
-    readings = [CountedReading(2 * index) for index in range(size)]
+    return [CountedReading(value) for value in values]
+
+
+def test_e1_work_when_no_pair_matches():
+    size = 4_096
+    readings = _counted_pair_readings(range(0, 2 * size, 2), 4 * size)
     assert pair_in_sorted(readings, size - 1) is None
+
+
+def _measure_peak(call, *args):
+    if tracemalloc.is_tracing():
+        return call(*args), None
+
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        baseline, _ = tracemalloc.get_traced_memory()
+        result = call(*args)
+        _, peak = tracemalloc.get_traced_memory()
+        return result, peak - baseline
+    finally:
+        tracemalloc.stop()
+
+
+def test_e1_pair_search_uses_constant_extra_space():
+    pair_in_sorted([1, 2, 5, 6], 4)
+
+    def measure(size):
+        target = size + 1
+        # A pair is either too small or contains a reading at least as large as the target.
+        values = list(range(1, size // 2 + 1)) + list(range(target, target + size // 2))
+        readings = _counted_pair_readings(values, 4 * size)
+        result, peak = _measure_peak(pair_in_sorted, readings, target)
+        assert result is None, f"Expected no pair to sum to {target}, got {result!r}."
+        return peak
+
+    small = measure(2_048)
+    large = measure(16_384)
+    if small is not None and large is not None:
+        assert large <= small + 16_384, (
+            f"Peak extra memory grew from {small:,} to {large:,} bytes. "
+            "Search the original list with two pointers."
+        )
 
 
 def test_e1_missing_list_raises_type_error():
@@ -82,22 +121,23 @@ def test_e2_compact_valid(readings, expected):
 
 
 def test_e2_compaction_uses_constant_extra_space():
-    readings = [None, 0.0, 2.5, -1.0] * 25_000
-    capacity = len(readings)
+    compact_valid([None, 0.0, 2.5, -1.0])
 
-    tracemalloc.start()
-    try:
-        tracemalloc.reset_peak()
-        baseline, _ = tracemalloc.get_traced_memory()
-        count = compact_valid(readings)
-        _, peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
+    def measure(repeats):
+        readings = [None, 0.0, 2.5, -1.0] * repeats
+        count, peak = _measure_peak(compact_valid, readings)
+        assert count == 3 * repeats, f"Expected {3 * repeats:,} valid readings, got {count!r}."
+        assert len(readings) == 4 * repeats, "Keep the original list length."
+        assert readings[:count] == [0.0, 2.5, -1.0] * repeats, "Keep valid readings in original order."
+        return peak
 
-    assert count == 75_000
-    assert len(readings) == capacity
-    assert readings[:count] == [0.0, 2.5, -1.0] * 25_000
-    assert peak - baseline <= 65_536, f"Compaction allocated {peak - baseline:,} extra bytes"
+    small = measure(2_500)
+    large = measure(25_000)
+    if small is not None and large is not None:
+        assert large <= small + 16_384, (
+            f"Peak extra memory grew from {small:,} to {large:,} bytes. "
+            "Move the kept readings to the front of the original list."
+        )
 
 
 def test_e2_missing_list_raises_type_error():
@@ -151,3 +191,31 @@ def test_e3_does_not_sort():
 
     assert merged == [1, 2, 3, 3, 6, 7]
     assert not sort_calls, f"Merge the sorted logs directly. Calls observed: {sort_calls}"
+
+
+def test_e3_merge_work_scales_linearly():
+    size = 8_192
+    reads = 0
+
+    class CountedLog(list):
+        def charge(self, count):
+            nonlocal reads
+            reads += count
+            assert reads <= 8 * size, (
+                f"Read {reads:,} timestamps for {size:,} entries. Walk each log with an index."
+            )
+
+        def __iter__(self):
+            self.charge(len(self))
+            return super().__iter__()
+
+        def __getitem__(self, index):
+            result = super().__getitem__(index)
+            self.charge(len(result) if isinstance(index, slice) else 1)
+            return result
+
+    expected = list(range(size))
+    a, b = CountedLog(expected[::2]), CountedLog(expected[1::2])
+    result = merge_sorted_logs(a, b)
+    assert result == expected, f"Expected all {size:,} interleaved timestamps in order."
+    assert a == expected[::2] and b == expected[1::2], "Expected both input logs unchanged."

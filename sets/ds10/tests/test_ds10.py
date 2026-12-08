@@ -1,7 +1,3 @@
-from pathlib import Path
-import subprocess
-import sys
-from textwrap import dedent
 import tracemalloc
 
 import pytest
@@ -37,7 +33,7 @@ def make_counted_chain(values, reads_per_node):
             if name == "next":
                 nonlocal reads
                 reads += 1
-                assert reads <= budget, f"Read too many next links ({reads} > {budget})"
+                assert reads <= budget, f"Expected at most {budget} next-link reads, got {reads}."
             return super().__getattribute__(name)
 
     return make_chain(values, CountedNode)
@@ -47,46 +43,6 @@ def test_e1_to_list_reads_links_linearly():
     values = list(range(20_000))
     head, _ = make_counted_chain(values, reads_per_node=4)
     assert to_list(head) == values
-
-
-def test_e1_to_list_avoids_quadratic_copying():
-    child_code = dedent("""
-        import sys
-        from time import perf_counter
-
-        from starter.linked_lists import Node, to_list
-
-        values = list(range(85_000))
-        head = None
-        for value in reversed(values):
-            head = Node(value, head)
-
-        try:
-            started = perf_counter()
-            result = to_list(head)
-            elapsed = perf_counter() - started
-        except NotImplementedError as error:
-            print(error)
-            sys.exit(2)
-
-        assert result == values, "Readings are out of order"
-        print(f"{elapsed:.6f} s")
-        assert elapsed <= 1.0, f"Reading the chain used {elapsed:.3f} s (budget: 1 s)"
-    """)
-    try:
-        result = subprocess.run(
-            [sys.executable, "-B", "-c", child_code],
-            cwd=Path(__file__).resolve().parents[1],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except subprocess.TimeoutExpired:
-        pytest.fail("Reading the chain did not finish within the 30 s watchdog.", pytrace=False)
-
-    if result.returncode == 2:
-        raise NotImplementedError(result.stdout.strip())
-    assert result.returncode == 0, result.stderr.strip()
 
 
 @pytest.mark.parametrize("values", [[], [7], [12, -2, 7], [0, -2, 0]])
@@ -106,6 +62,63 @@ def test_e1_from_list(values):
     assert current is other is None
 
 
+def test_e1_from_list_reads_input_linearly():
+    size = 20_000
+    reads = 0
+
+    class CountedValues(list):
+        def charge(self, count):
+            nonlocal reads
+            reads += count
+            assert reads <= 8 * size, (
+                f"Read {reads:,} values for {size:,} nodes. Build the chain in one pass."
+            )
+
+        def __iter__(self):
+            self.charge(len(self))
+            return super().__iter__()
+
+        def __reversed__(self):
+            self.charge(len(self))
+            return super().__reversed__()
+
+        def __getitem__(self, index):
+            result = super().__getitem__(index)
+            self.charge(len(result) if isinstance(index, slice) else 1)
+            return result
+
+    values = CountedValues(range(size))
+    node = from_list(values)
+    for expected in range(size):
+        assert isinstance(node, Node), f"Expected a node for reading {expected}, got {node!r}."
+        assert node.value == expected, f"Expected reading {expected}, got {node.value!r}."
+        node = node.next
+    assert node is None, "Expected the chain to end after the final reading."
+
+
+def _measure_peak(call, *args):
+    if tracemalloc.is_tracing():
+        return call(*args), None
+
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        baseline, _ = tracemalloc.get_traced_memory()
+        result = call(*args)
+        _, peak = tracemalloc.get_traced_memory()
+        return result, peak - baseline
+    finally:
+        tracemalloc.stop()
+
+
+def _check_peak_growth(operation, small, large):
+    if small is not None and large is not None:
+        assert large <= small + 16_384, (
+            f"Peak extra memory for {operation.__name__} grew from {small:,} to {large:,} bytes. "
+            "Follow links with a few node references."
+        )
+
+
 @pytest.mark.parametrize("values", [[], [7], [12, -2, 7], [5, 5]])
 def test_e2_reverse_reuses_nodes(values):
     head, nodes = make_chain(values)
@@ -116,6 +129,24 @@ def test_e2_reverse_reuses_nodes(values):
         assert current.value == value
         current = current.next
     assert current is None
+
+
+def test_e2_reverse_uses_linear_reads_and_constant_space():
+    reverse(make_chain(range(32))[0])
+
+    def measure(size):
+        head, nodes = make_counted_chain(range(size), reads_per_node=8)
+        current, peak = _measure_peak(reverse, head)
+        for expected in reversed(nodes):
+            assert current is expected, (
+                f"Expected the original node with reading {expected.value}, "
+                f"got {getattr(current, 'value', None)!r}."
+            )
+            current = current.next
+        assert current is None, "Expected the reversed chain to end after the original head."
+        return peak
+
+    _check_peak_growth(reverse, measure(2_000), measure(20_000))
 
 
 @pytest.mark.parametrize("values", [[], [7], [12, -2, 7], [5, 5, 5, 5]])
@@ -142,19 +173,20 @@ def test_e3_has_cycle_on_malformed_chain(values, loop_start):
 
 @pytest.mark.parametrize("cyclic", [False, True])
 def test_e3_has_cycle_uses_linear_reads_and_constant_space(cyclic):
-    head, nodes = make_counted_chain(range(20_000), reads_per_node=8)
+    head, nodes = make_chain(range(32))
     if cyclic:
         nodes[-1].next = nodes[-2]
+    has_cycle(head)
 
-    tracemalloc.start()
-    try:
-        result = has_cycle(head)
-        _, peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
+    def measure(size):
+        head, nodes = make_counted_chain(range(size), reads_per_node=8)
+        if cyclic:
+            nodes[-1].next = nodes[-2]
+        result, peak = _measure_peak(has_cycle, head)
+        assert result is cyclic, f"Expected cycle detection to return {cyclic}, got {result!r}."
+        return peak
 
-    assert result is cyclic
-    assert peak < 64 * 1024, f"Cycle check allocated {peak} B (budget: 64 KiB)"
+    _check_peak_growth(has_cycle, measure(2_000), measure(20_000))
 
 
 @pytest.mark.parametrize(
@@ -176,3 +208,19 @@ def test_e3_middle_returns_original_node(values, middle_index):
         assert previous.next is following
     if nodes:
         assert nodes[-1].next is None
+
+
+def test_e3_middle_uses_linear_reads_and_constant_space():
+    middle(make_chain(range(32))[0])
+
+    def measure(size):
+        head, nodes = make_counted_chain(range(size), reads_per_node=8)
+        expected = nodes[len(nodes) // 2]
+        result, peak = _measure_peak(middle, head)
+        assert result is expected, (
+            f"Expected the original middle node with reading {expected.value}, "
+            f"got {getattr(result, 'value', None)!r}."
+        )
+        return peak
+
+    _check_peak_growth(middle, measure(2_000), measure(20_000))

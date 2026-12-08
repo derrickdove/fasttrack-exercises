@@ -1,11 +1,26 @@
-from pathlib import Path
-import subprocess
-import sys
-from textwrap import dedent
+from random import Random
 
 import pytest
 
 from starter.hash_maps import count_codes, group_by_channel, pair_for_target, top_channel
+
+
+def _counted(base, methods, budget, operation):
+    used = 0
+
+    def count(method):
+        def call(self, *args):
+            nonlocal used
+            used += 1
+            assert used <= budget, f"Expected at most {budget:,} {operation}; observed {used:,}."
+            return method(self, *args)
+
+        return call
+
+    return type("Counted", (base,), {name: count(getattr(base, name)) for name in methods})
+
+
+_COMPARISONS = ("__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__")
 
 
 @pytest.mark.parametrize(
@@ -21,6 +36,20 @@ def test_e1_count_codes(codes, expected):
     result = count_codes(codes)
     assert type(result) is dict
     assert result == expected
+
+
+def test_e1_linear_work_on_shuffled_codes():
+    size = 4_096
+    code = _counted(str, _COMPARISONS + ("__hash__",), 8 * size, "fault-code operations")
+    expected = {f"E{index}": 1 + index % 2 for index in range(size)}
+    # Construct each occurrence separately so equal strings still exercise comparisons.
+    codes = [code(name) for name, count in expected.items() for _ in range(count)]
+    Random(204).shuffle(codes)
+
+    result = count_codes(codes)
+
+    assert type(result) is dict, f"Expected a plain dictionary, got {type(result).__name__}."
+    assert result == expected, "Expected each even code once and each odd code twice."
 
 
 @pytest.mark.parametrize(
@@ -40,41 +69,20 @@ def test_e2_pair_for_target(readings, target, expected):
     assert pair_for_target(readings, target) == expected
 
 
-def test_e2_fast_without_a_matching_pair():
-    child_code = dedent("""
-        import sys
+def test_e2_linear_work_with_a_late_match():
+    size = 4_096
+    target = 3 * size
+    methods = _COMPARISONS + ("__add__", "__radd__", "__sub__", "__rsub__", "__hash__")
+    reading = _counted(int, methods, 9 * size, "reading operations")
+    # Small readings cannot sum to target, and large ones exceed it.
+    values = list(range(1, size // 2 + 1)) + list(range(target + 1, target + size // 2))
+    Random(205).shuffle(values)
+    expected = (values.index(37), len(values))
+    readings = [reading(value) for value in values] + [reading(target - 37)]
 
-        from starter.hash_maps import pair_for_target
+    result = pair_for_target(readings, target)
 
-        try:
-            result = pair_for_target(list(range(300_000)), -1)
-        except NotImplementedError as error:
-            print(error)
-            sys.exit(2)
-
-        assert result is None, "Nonnegative readings cannot add to -1"
-    """)
-    try:
-        result = subprocess.run(
-            [sys.executable, "-B", "-c", child_code],
-            cwd=Path(__file__).resolve().parents[1],
-            shell=False,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=15,
-        )
-    except subprocess.TimeoutExpired:
-        pytest.fail(
-            "A nested-loop answer is too slow for 300,000 readings (15 s limit). "
-            "See the New idea section in the ds02 README.",
-            pytrace=False,
-        )
-
-    # Keep the unfinished exercise recognizable to the set verifier.
-    if result.returncode == 2:
-        raise NotImplementedError(result.stdout.strip())
-    assert result.returncode == 0, result.stderr.strip()
+    assert result == expected, f"Expected the late matching pair {expected}, got {result}."
 
 
 @pytest.mark.parametrize(

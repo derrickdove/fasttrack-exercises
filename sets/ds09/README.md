@@ -22,7 +22,7 @@ A cycle can send you back to an instrument you've already seen. Keep a set calle
 
 **Depth-first search (DFS)** follows a branch before coming back for other branches. A list with `append` and `pop` works as a stack. Recursive DFS marks a node before calling itself on its neighbors. Use an explicit stack or a BFS queue when a large region can exceed Python's recursion limit.
 
-With `V` instruments and `E` connections, either search takes **O(V + E) average time** and **O(V) extra space**. A board with `R` rows and `C` columns has at most four neighbors per cell, so a full scan and traversal take **O(R × C) average time** and **O(R × C) extra space** for a nonempty board. The tests count adjacency work on graphs and cell reads on 300 × 300 boards. Wide graph tests also check CPU time to catch costly frontier operations.
+With `V` instruments and `E` connections, either search takes **O(V + E) average time** and **O(V) extra space**. A board with `R` rows and `C` columns has at most four neighbors per cell, so a full scan and traversal take **O(R × C) average time** and **O(R × C) extra space** for a nonempty board. The tests count adjacency work on graphs and cell reads on 300 × 300 boards. Wide graph tests also count adjacency work when the hub has thousands of immediate neighbors.
 
 ## Exercises
 

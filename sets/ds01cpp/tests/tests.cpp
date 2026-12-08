@@ -1,10 +1,7 @@
 #include "doctest.h"
 #include "duplicates.h"
 
-#include <chrono>
-#include <numeric>
 #include <stdexcept>
-#include <utility>
 
 TEST_CASE("E1 flag any repeated reading") {
     CHECK_FALSE(has_duplicate({}));
@@ -15,22 +12,31 @@ TEST_CASE("E1 flag any repeated reading") {
     CHECK(has_duplicate({5, 5, 5}));
 }
 
-TEST_CASE("E1 scan a large distinct batch within the time budget") {
-    using Clock = std::chrono::steady_clock;
-    // Catch slow scans on the smaller batch before trying the larger one.
-    for (const auto& [size, budgetMs] : {std::pair{60'000, 500.0},
-                                        std::pair{600'000, 4400.0}}) {
-        std::vector<int> readings(static_cast<std::size_t>(size));
-        std::iota(readings.begin(), readings.end(), 0);
-
-        const auto start = Clock::now();
+TEST_CASE("E1 use a hash scan on an unsorted batch") {
+    const auto checkHashScan = [](const std::vector<Reading>& readings, bool expected) {
+        Reading::operations = {};
         const bool duplicate = has_duplicate(readings);
-        const auto elapsed = Clock::now() - start;
-        const double elapsedMs = std::chrono::duration<double, std::milli>(elapsed).count();
+        const auto operations = Reading::operations;
+        CHECK_MESSAGE(duplicate == expected, "Expected duplicate status for this unsorted batch");
+        CHECK_MESSAGE(operations.orderings == 0, "A hash scan should not sort or order the readings");
+        CHECK_MESSAGE(operations.hashes > 0, "Expected the scan to hash the readings");
+        // Allow different standard libraries to rehash or check buckets differently.
+        CHECK_MESSAGE(operations.hashes + operations.equalities <= 16 * readings.size(),
+                      "Expected hash and equality work to stay within 16 operations per reading");
+    };
+
+    for (const int size : {256, 4096}) {
+        std::vector<Reading> readings;
+        readings.reserve(size + 1);
+        for (int index = 0; index < size; ++index) {
+            // An odd multiplier permutes all residues modulo a power of two.
+            readings.emplace_back((index * 109 + 31) % size - size / 2);
+        }
 
         CAPTURE(size);
-        CHECK_FALSE(duplicate);
-        REQUIRE(elapsedMs < budgetMs);
+        checkHashScan(readings, false);
+        readings.push_back(readings[size / 3]);
+        checkHashScan(readings, true);
     }
 }
 

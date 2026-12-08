@@ -1,6 +1,7 @@
 from pathlib import Path
 import subprocess
 import sys
+import tracemalloc
 from textwrap import dedent
 
 import pytest
@@ -93,8 +94,15 @@ def test_e1_uses_own_search():
                 forbidden_calls.add("bisect")
             if callee.__name__ == "index" and isinstance(callee.__self__, list):
                 forbidden_calls.add("list.index")
-        if event == "call" and frame.f_globals.get("__name__") == "bisect":
-            forbidden_calls.add("bisect")
+        if event == "call":
+            if frame.f_globals.get("__name__") == "bisect":
+                forbidden_calls.add("bisect")
+            caller = frame.f_back
+            while caller is not None:
+                if caller.f_code is frame.f_code:
+                    forbidden_calls.add(f"recursion in {frame.f_code.co_name}")
+                    break
+                caller = caller.f_back
 
     previous = sys.getprofile()
     sys.setprofile(record_calls)
@@ -104,7 +112,7 @@ def test_e1_uses_own_search():
     finally:
         sys.setprofile(previous)
 
-    assert not forbidden_calls, f"Write your own binary search. Calls observed: {forbidden_calls}"
+    assert not forbidden_calls, f"Expected your own binary search loop. Calls observed: {forbidden_calls}"
 
 
 def test_e1_fast_on_missing_reading():
@@ -132,7 +140,20 @@ def test_e2_first_at_or_above(readings, limit, expected):
 def _check_lower_boundary():
     reading = _counted_number(float, _COMPARISONS, 64)
     readings = [reading(index // 2) for index in range(65_536)]
-    assert first_at_or_above(readings, 25_000.0) == 50_000
+    tracemalloc.start()
+    try:
+        baseline, _ = tracemalloc.get_traced_memory()
+        tracemalloc.reset_peak()
+        result = first_at_or_above(readings, 25_000.0)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert result == 50_000, f"Expected the first matching index 50,000, got {result}."
+    allocated = peak - baseline
+    assert allocated <= 65_536, (
+        f"Expected at most 65,536 extra bytes while searching, got {allocated:,}."
+    )
 
 
 def test_e2_work_at_duplicate_boundary():

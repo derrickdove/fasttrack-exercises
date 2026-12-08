@@ -1,7 +1,4 @@
-from pathlib import Path
-import subprocess
-import sys
-from textwrap import dedent
+import tracemalloc
 
 import pytest
 
@@ -40,34 +37,6 @@ def test_e1_invalid_k_raises_value_error(readings, k):
         max_window_average(readings, k)
 
 
-def _run_work_check(check):
-    child_code = dedent("""
-        import runpy
-        import sys
-
-        try:
-            runpy.run_path(sys.argv[1])[sys.argv[2]]()
-        except NotImplementedError as error:
-            print(error)
-            sys.exit(2)
-    """)
-    try:
-        result = subprocess.run(
-            [sys.executable, "-B", "-c", child_code, str(Path(__file__).resolve()), check],
-            cwd=Path(__file__).resolve().parents[1],
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=30,
-        )
-    except subprocess.TimeoutExpired:
-        pytest.fail(f"{check} did not finish within the 30 s watchdog", pytrace=False)
-
-    if result.returncode == 2:
-        raise NotImplementedError(result.stdout.strip())
-    assert result.returncode == 0, result.stderr.strip()
-
-
 class _CountedReadings(list):
     def __init__(self, readings, budget):
         super().__init__(readings)
@@ -94,11 +63,46 @@ class _CountedReadings(list):
 def _check_wide_windows():
     size = 16_384
     readings = _CountedReadings(map(float, range(size)), 4 * size)
-    assert max_window_average(readings, size // 2) == 12_287.5
+    result = max_window_average(readings, size // 2)
+    assert result == 12_287.5, f"Expected the last window average 12,287.5, got {result!r}."
 
 
 def test_e1_fast_on_wide_windows():
-    _run_work_check("_check_wide_windows")
+    _check_wide_windows()
+
+
+def _measure_peak(call, *args):
+    if tracemalloc.is_tracing():
+        return call(*args), None
+
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        baseline, _ = tracemalloc.get_traced_memory()
+        result = call(*args)
+        _, peak = tracemalloc.get_traced_memory()
+        return result, peak - baseline
+    finally:
+        tracemalloc.stop()
+
+
+def test_e1_wide_window_uses_constant_extra_space():
+    max_window_average([2.0, 7.0, 5.0, 1.0], 2)
+
+    def measure(size):
+        readings = _CountedReadings(map(float, range(size)), 4 * size)
+        result, peak = _measure_peak(max_window_average, readings, size // 2)
+        expected = (size // 2 + size - 1) / 2
+        assert result == expected, f"Expected the last window's average {expected}, got {result!r}."
+        return peak
+
+    small = measure(2_048)
+    large = measure(16_384)
+    if small is not None and large is not None:
+        assert large <= small + 16_384, (
+            f"Peak extra memory grew from {small:,} to {large:,} bytes. "
+            "Keep a running total without storing a window or all its averages."
+        )
 
 
 @pytest.mark.parametrize(
@@ -140,7 +144,7 @@ def test_e3_longest_distinct_codes(codes, expected):
     assert longest_distinct_codes(codes) == expected
 
 
-def _check_distinct_codes():
+def _check_code_window(width):
     size = 4_096
     budget = 8 * size
     operations = 0
@@ -159,9 +163,14 @@ def _check_distinct_codes():
             record_operation()
             return super().__eq__(other)
 
-    codes = [CountedCode(f"E{index}") for index in range(size)]
-    assert longest_distinct_codes(codes) == size
+    codes = [CountedCode(f"E{index % width}") for index in range(size)]
+    result = longest_distinct_codes(codes)
+    assert result == width, f"Expected a longest distinct run of {width:,} codes, got {result}."
 
 
 def test_e3_work_on_distinct_codes():
-    _run_work_check("_check_distinct_codes")
+    _check_code_window(4_096)
+
+
+def test_e3_work_on_repeated_codes():
+    _check_code_window(1_024)

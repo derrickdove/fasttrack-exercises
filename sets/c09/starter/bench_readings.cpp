@@ -1,12 +1,12 @@
 #include "bench_readings.h"
 
 // E1
-std::unordered_map<std::string, int> countFaultCodes(const std::vector<std::string>& /*codes*/) {
+std::unordered_map<std::string, int> countFaultCodes(const ReadingBatch<std::string>& /*codes*/) {
     return {};
 }
 
 // E2
-bool has_duplicate(const std::vector<int>& /*sampleIds*/) {
+bool has_duplicate(const ReadingBatch<int>& /*sampleIds*/) {
     return false;
 }
 

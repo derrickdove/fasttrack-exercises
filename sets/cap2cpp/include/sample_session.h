@@ -13,6 +13,8 @@ public:
     double mean() const;
 
 private:
+    friend struct SampleBufferTestAccess;
+
     std::vector<double> samples_;
     std::size_t capacity_;
     std::size_t next_ = 0;

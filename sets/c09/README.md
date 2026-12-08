@@ -16,11 +16,13 @@ A `std::vector` is an ordered sequence like a Python list. Use `std::unordered_m
 
 ## Exercises
 
+E1 and E2 take a supplied read-only `ReadingBatch<T>`. Use a range-for, `size()`, or indexing as you would with a vector. The batch counts element reads and tracks how far you scanned.
+
 ### E1 - Count fault codes (easy, 10 minutes)
 
-**Goal:** Build a frequency table in one range-for pass.
+**Goal:** Build a frequency table in one pass, reading each input code once.
 
-**Signature:** `std::unordered_map<std::string, int> countFaultCodes(const std::vector<std::string>& codes)`
+**Signature:** `std::unordered_map<std::string, int> countFaultCodes(const ReadingBatch<std::string>& codes)`
 
 **Contract:** Return one entry per distinct code with its occurrence count. Codes are case-sensitive, the empty string is a valid code, each count fits in an `int`, and empty input returns an empty map.
 
@@ -32,9 +34,9 @@ A `std::vector` is an ordered sequence like a Python list. Use `std::unordered_m
 
 **Goal:** Keep a set of IDs you have seen and stop as soon as an ID repeats.
 
-**Signature:** `bool has_duplicate(const std::vector<int>& sampleIds)`
+**Signature:** `bool has_duplicate(const ReadingBatch<int>& sampleIds)`
 
-**Contract:** Return true if any ID occurs more than once. Empty and single-ID inputs return false.
+**Contract:** Scan from left to right and return true at the first repeat without reading any later IDs. If no ID repeats, scan to the end and return false. Empty and single-ID inputs return false. You may read an ID at the same position more than once.
 
 **Examples:** `has_duplicate({12, 4, 12})` returns `true`. `has_duplicate({12, 4, 8})` returns `false`.
 

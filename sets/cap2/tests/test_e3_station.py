@@ -1,5 +1,4 @@
 import json
-import socket
 from unittest.mock import Mock
 
 import pytest
@@ -24,15 +23,29 @@ def station_config(tmp_path):
     return write_config
 
 
-@pytest.mark.parametrize(("offset", "passed"), [(0.25, True), (0.5, False)])
-def test_e3_end_to_end(station_config, offset, passed):
+@pytest.mark.parametrize(
+    "setpoint, offset, low, high, passed",
+    [
+        pytest.param(2.75, -0.5, 2.25, 3.0, True, id="lower-bound"),
+        pytest.param(2.75, -0.625, 2.25, 3.0, False, id="below-lower-bound"),
+        pytest.param(4.0, 0.5, 3.75, 4.5, True, id="upper-bound"),
+        pytest.param(4.0, 0.625, 3.75, 4.5, False, id="above-upper-bound"),
+    ],
+)
+def test_e3_end_to_end(station_config, setpoint, offset, low, high, passed):
     with SimInstrument(offset=offset) as sim:
-        result = run_station(station_config(sim))
+        result = run_station(
+            station_config(sim, setpoint=setpoint, min_measurement=low, max_measurement=high)
+        )
 
-    assert result == {"setpoint": 5.0, "measured": 5.0 + offset, "passed": passed}
-    assert sim.commands[0].startswith("VOLT ")
-    assert sim.commands[1:] == ["OUTP ON", "MEAS?", "OUTP OFF"]
-    assert not sim.output_on
+    expected = {"setpoint": setpoint, "measured": setpoint + offset, "passed": passed}
+    assert result == expected, f"Expected station result {expected!r} for [{low}, {high}], got {result!r}."
+    assert sim.commands[1:] == ["OUTP ON", "MEAS?", "OUTP OFF"], (
+        f"Expected VOLT, OUTP ON, MEAS?, then OUTP OFF, got {sim.commands!r}."
+    )
+    assert sim.commands[0].startswith("VOLT "), f"Expected VOLT first, got {sim.commands[0]!r}."
+    assert sim.voltage == setpoint, f"Expected the simulator setpoint {setpoint} V, got {sim.voltage} V."
+    assert not sim.output_on, "Expected the simulator output to be OFF after the run, got ON."
 
 
 def test_e3_measurement_timeout_still_turns_output_off(station_config):
@@ -56,18 +69,15 @@ def test_e3_context_preserves_body_error():
     assert not sim.output_on
 
 
-def test_e3_write_five_tests(own_test_count):
-    if own_test_count < 5:
-        raise NotImplementedError(
-            "Add at least 5 distinct collected tests with behavioral assertions "
-            f"to tests/test_mine.py. Found {own_test_count}."
-        )
+def test_e3_write_five_tests(own_test_gate_cases, request):
+    own_test_gate_cases()
+    request.getfixturevalue("own_test_gate")
 
 
-def test_e3_failed_off_closes_socket_once(monkeypatch):
+def test_e3_failed_off_closes_socket_once(patch_create_connection):
     sock = Mock()
     sock.sendall.side_effect = BrokenPipeError
-    monkeypatch.setattr(socket, "create_connection", Mock(return_value=sock))
+    patch_create_connection(Mock(return_value=sock))
     instrument = Instrument("127.0.0.1", 12345, timeout=0.3, max_voltage=5)
 
     with pytest.raises(BrokenPipeError):
@@ -78,3 +88,20 @@ def test_e3_failed_off_closes_socket_once(monkeypatch):
     sock.reset_mock()
     instrument.close()
     assert sock.mock_calls == []
+
+
+def test_e3_failed_off_preserves_the_original_body_error(patch_create_connection):
+    sock = Mock()
+    sock.sendall.side_effect = BrokenPipeError("OFF send failed")
+    patch_create_connection(Mock(return_value=sock))
+    instrument = Instrument("127.0.0.1", 12345, timeout=0.3, max_voltage=5)
+    body_error = ValueError("station aborted")
+
+    with pytest.raises(ValueError) as raised:
+        with instrument:
+            raise body_error
+
+    assert raised.value is body_error, f"Expected the original body error, got {raised.value!r}."
+    instrument.close()
+    sock.sendall.assert_called_once_with(b"OUTP OFF\n")
+    sock.close.assert_called_once_with()

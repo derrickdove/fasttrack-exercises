@@ -1,8 +1,3 @@
-from pathlib import Path
-import subprocess
-import sys
-from textwrap import dedent
-
 import pytest
 
 from starter.queues import RecentReadings, bench_schedule, process_commands
@@ -30,48 +25,36 @@ def test_e1_process_commands(commands, expected):
 
 
 @pytest.mark.parametrize("batch", ["ordinary", "mixed"])
-def test_e1_fast_on_waiting_commands(batch):
-    child_code = dedent("""
-        import sys
-        from time import process_time
+def test_e1_queue_work_scales_linearly(batch):
+    size = 8_192
+    reads = 0
 
-        from starter.queues import process_commands
+    class CountedBatch(list):
+        def charge(self, count):
+            nonlocal reads
+            reads += count
+            assert reads <= 8 * size, f"Read {reads:,} commands for a batch of {size:,}."
 
-        if sys.argv[1] == "mixed":
-            commands = ["RETRY:RETRY:READ", "ZERO", "RETRY:", "SAVE"] * 62_500
-            expected = ["ZERO", "SAVE"] * 62_500 + ["RETRY:READ", ""] * 62_500
-        else:
-            commands = ["ZERO", "SAVE"] * 125_000
-            expected = commands.copy()
-        original = commands.copy()
+        def __iter__(self):
+            self.charge(len(self))
+            return super().__iter__()
 
-        try:
-            started = process_time()
-            result = process_commands(commands)
-            elapsed = process_time() - started
-        except NotImplementedError as error:
-            print(error)
-            sys.exit(2)
+        def __getitem__(self, index):
+            result = super().__getitem__(index)
+            self.charge(len(result) if isinstance(index, slice) else 1)
+            return result
 
-        assert result == expected, "Commands executed out of order"
-        assert commands == original, "Input command list changed"
-        print(f"{elapsed:.6f} s CPU")
-        assert elapsed <= 3.0, f"Command queue used {elapsed:.3f} s CPU (budget: 3 s)"
-    """)
-    try:
-        result = subprocess.run(
-            [sys.executable, "-B", "-c", child_code, batch],
-            cwd=Path(__file__).resolve().parents[1],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except subprocess.TimeoutExpired:
-        pytest.fail("Command queue did not finish within the 30 s watchdog.", pytrace=False)
-
-    if result.returncode == 2:
-        raise NotImplementedError(result.stdout.strip())
-    assert result.returncode == 0, result.stderr.strip()
+    if batch == "mixed":
+        original = ["RETRY:RETRY:READ", "ZERO", "RETRY:", "SAVE"] * (size // 4)
+        expected = ["ZERO", "SAVE"] * (size // 4) + ["RETRY:READ", ""] * (size // 4)
+    else:
+        original = ["ZERO", "SAVE"] * (size // 2)
+        expected = original
+    commands = CountedBatch(original)
+    result = process_commands(commands)
+    assert result == expected, f"Expected all {size:,} commands in execution order."
+    assert result is not commands, "Expected a new result list."
+    assert commands == original, "Expected the input commands to stay unchanged."
 
 
 @pytest.mark.parametrize(

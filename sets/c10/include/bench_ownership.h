@@ -24,6 +24,8 @@ private:
 };
 
 struct Instrument {
+    explicit Instrument(std::string instrument_name) : name(std::move(instrument_name)) {}
+
     const std::string name;
 
     // Tests observe destruction without changing unique_ptr ownership.

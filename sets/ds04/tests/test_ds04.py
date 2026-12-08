@@ -1,8 +1,3 @@
-from pathlib import Path
-import subprocess
-import sys
-from textwrap import dedent
-
 import pytest
 
 from starter.stacks import MinStack, brackets_balanced, days_until_higher
@@ -25,6 +20,30 @@ from starter.stacks import MinStack, brackets_balanced, days_until_higher
 )
 def test_e1_brackets_balanced(command, expected):
     assert brackets_balanced(command) is expected
+
+
+def test_e1_nested_bracket_work_scales_linearly():
+    reads = 0
+
+    class CountedCommand(str):
+        def charge(self, amount):
+            nonlocal reads
+            reads += amount
+            assert reads <= 8 * len(self), "Read the command in a single pass with a stack."
+
+        def __iter__(self):
+            self.charge(len(self))
+            return iter(str(self))
+
+        def __getitem__(self, index):
+            result = super().__getitem__(index)
+            self.charge(len(result))
+            return result
+
+    depth = 4_096
+    command = CountedCommand("([{READ" * depth + "}])" * depth)
+    result = brackets_balanced(command)
+    assert result is True, f"Expected {depth:,} correctly nested groups to balance, got {result!r}."
 
 
 def test_e2_single_reading():
@@ -52,46 +71,51 @@ def test_e2_restores_minimum_when_popping():
     assert stack.current_min() == 11
 
 
-def test_e2_fast_minimum_queries():
-    child_code = dedent("""
-        import sys
-        from time import process_time
+def _exercise_stack_updates(readings):
+    stack = MinStack()
+    first = readings[0]
+    for reading in readings:
+        stack.push(reading)
+        expected = min(first, reading)
+        minimum = stack.current_min()
+        assert minimum == expected, f"Expected a minimum of {expected}, got {minimum}."
 
-        from starter.stacks import MinStack
-
-        try:
-            stack = MinStack()
-            for reading in range(200_000, 0, -1):
-                stack.push(reading)
-
-            started = process_time()
-            # Check the budget in batches so a full scan per query fails promptly.
-            for _ in range(200):
-                for _ in range(1000):
-                    minimum = stack.current_min()
-                elapsed = process_time() - started
-                assert elapsed < 1.0, f"Minimum queries exceeded the 1 s CPU limit ({elapsed:.3f} s)"
-                assert minimum == 1, "The smallest reading should remain 1"
-        except NotImplementedError as error:
-            print(error)
-            sys.exit(2)
-    """)
-    try:
-        result = subprocess.run(
-            [sys.executable, "-B", "-c", child_code],
-            cwd=Path(__file__).resolve().parents[1],
-            shell=False,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=30,
+    for index in range(len(readings) - 1, -1, -1):
+        reading = readings[index]
+        top = stack.top()
+        removed = stack.pop()
+        assert (top, removed) == (reading, reading), (
+            f"Expected top and pop to return {reading}, got {top} and {removed}."
         )
-    except subprocess.TimeoutExpired:
-        pytest.fail("The minimum-query test child did not finish within 30 s.", pytrace=False)
+        if index:
+            expected = min(first, readings[index - 1])
+            minimum = stack.current_min()
+            assert minimum == expected, f"Expected the restored minimum {expected}, got {minimum}."
 
-    if result.returncode == 2:
-        raise NotImplementedError(result.stdout.strip())
-    assert result.returncode == 0, result.stderr.strip()
+
+def test_e2_updates_and_queries_scale_linearly():
+    size = 2_048
+    budget = 48 * size
+    comparisons = 0
+
+    def counted(method):
+        def compare(self, other):
+            nonlocal comparisons
+            comparisons += 1
+            assert comparisons <= budget, (
+                f"Expected at most {budget:,} comparisons while using the stack; observed {comparisons:,}. "
+                "Avoid rescanning the stack during pushes, pops or queries."
+            )
+            return method(self, other)
+
+        return compare
+
+    methods = ("__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__")
+    operations = {name: counted(getattr(int, name)) for name in methods}
+    reading = type("Reading", (int,), {**operations, "__hash__": int.__hash__})
+    readings = [reading(value) for value in range(1, size + 1)]
+    _exercise_stack_updates(readings)
+    _exercise_stack_updates(readings[::-1])
 
 
 @pytest.mark.parametrize("operation", ["pop", "top", "current_min"])
@@ -125,37 +149,24 @@ def test_e3_days_until_higher(readings, expected):
     assert readings == original
 
 
-def test_e3_fast_on_descending_readings():
-    child_code = dedent("""
-        import sys
+def test_e3_linear_work_on_descending_readings():
+    size = 4_096
+    budget = 4 * size
+    comparisons = 0
 
-        from starter.stacks import days_until_higher
-        try:
-            result = days_until_higher([float(n) for n in range(100_000, 0, -1)])
-        except NotImplementedError as error:
-            print(error)
-            sys.exit(2)
+    def counted(method):
+        def compare(self, other):
+            nonlocal comparisons
+            comparisons += 1
+            assert comparisons <= budget, (
+                f"Expected at most {budget:,} reading comparisons; observed {comparisons:,}."
+            )
+            return method(self, other)
 
-        assert result == [0] * 100_000, "No descending reading has a higher one later"
-    """)
-    try:
-        result = subprocess.run(
-            [sys.executable, "-B", "-c", child_code],
-            cwd=Path(__file__).resolve().parents[1],
-            shell=False,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=15,
-        )
-    except subprocess.TimeoutExpired:
-        pytest.fail(
-            "A nested scan is too slow for 100,000 descending readings (15 s limit). "
-            "See the New idea section in the ds04 README.",
-            pytrace=False,
-        )
+        return compare
 
-    # Keep the unfinished exercise recognizable to the set verifier.
-    if result.returncode == 2:
-        raise NotImplementedError(result.stdout.strip())
-    assert result.returncode == 0, result.stderr.strip()
+    methods = ("__lt__", "__le__", "__gt__", "__ge__")
+    reading = type("Reading", (float,), {name: counted(getattr(float, name)) for name in methods})
+    result = days_until_higher([reading(value) for value in range(size, 0, -1)])
+
+    assert result == [0] * size, "Expected zero waits because no descending reading has a higher one later."

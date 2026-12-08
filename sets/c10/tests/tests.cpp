@@ -49,19 +49,24 @@ TEST_CASE("E2 borrow an instrument or transfer its owner") {
     CHECK(instrumentName(spare) == "spare");
     CHECK(retireInstrument(nullptr).empty());
 
-    auto owner = makeInstrument("scope");
-    auto second = makeInstrument("scope");
-    REQUIRE(owner != nullptr);
+    const std::string name = "Channel 37 / Trim";
+    auto owner = makeInstrument(name);
+    auto second = makeInstrument(name);
+    auto unnamed = makeInstrument("");
+    REQUIRE_MESSAGE(owner != nullptr, "The factory should return an owner for ", name);
     REQUIRE(second != nullptr);
+    REQUIRE(unnamed != nullptr);
+    CHECK(owner->name == name);
+    CHECK(unnamed->name == "");
     CHECK(owner.get() != second.get());
     const Instrument* address = owner.get();
-    CHECK(instrumentName(*owner) == "scope");
+    CHECK(instrumentName(*owner) == name);
     CHECK(owner.get() == address);
     const auto beforeRetire = Instrument::destructions;
-    CHECK(retireInstrument(std::move(owner)) == "scope");
+    CHECK(retireInstrument(std::move(owner)) == name);
     CHECK(owner == nullptr);
     CHECK(Instrument::destructions == beforeRetire + 1);
-    CHECK(second->name == "scope");
+    CHECK(second->name == name);
 }
 
 TEST_CASE("E3 own and remove rack instruments by exact name") {
@@ -103,4 +108,19 @@ TEST_CASE("E3 own and remove rack instruments by exact name") {
     CHECK(view.find("Scope") == upper);
     CHECK(rack.add(std::make_unique<Instrument>("scope")));
     CHECK(view.find("scope") != nullptr);
+}
+
+TEST_CASE("E3 destroy every remaining instrument when the rack leaves scope") {
+    const auto beforeRack = Instrument::destructions;
+    {
+        Rack rack;
+        REQUIRE_MESSAGE(rack.add(std::make_unique<Instrument>("left")),
+                        "The rack should accept the left instrument");
+        REQUIRE_MESSAGE(rack.add(std::make_unique<Instrument>("right")),
+                        "The rack should accept the right instrument");
+        CHECK_MESSAGE(Instrument::destructions == beforeRack,
+                      "Both instruments should stay alive while the rack exists");
+    }
+    CHECK_MESSAGE(Instrument::destructions - beforeRack == 2,
+                  "Leaving the rack's scope should destroy both remaining instruments");
 }
