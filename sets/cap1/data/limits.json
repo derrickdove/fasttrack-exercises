@@ -1,0 +1,4 @@
+{
+  "voltage": {"min": 4.8, "max": 5.2},
+  "temperature": {"min": 10, "max": 35}
+}
