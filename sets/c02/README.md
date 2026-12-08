@@ -1,6 +1,6 @@
 # c02 - Keep state with static
 
-**Time:** about 15 minutes | **Read first:** learncpp 7.11, [Static local variables](https://www.learncpp.com/cpp-tutorial/static-local-variables/), 7.6, [Internal linkage](https://www.learncpp.com/cpp-tutorial/internal-linkage/), 15.6, [Static member variables](https://www.learncpp.com/cpp-tutorial/static-member-variables/) | **You edit:** `starter/counters.cpp`.
+**Time:** about 15 minutes | **Read first:** the [c02 study page](https://engineeringtrackerr.netlify.app/lessons/c02.html) (optional LearnCpp links for 7.11, 7.6, and 15.6 are at the bottom) | **You edit:** `starter/counters.cpp`.
 
 ## What you're building
 

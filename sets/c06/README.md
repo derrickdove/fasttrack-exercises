@@ -1,6 +1,6 @@
 # c06 - Use RAII to turn off an instrument
 
-**Time:** about 15 minutes | **Read first:** learncpp 19.3, [Destructors](https://www.learncpp.com/cpp-tutorial/destructors/), 27.3, [Exceptions, functions, and stack unwinding](https://www.learncpp.com/cpp-tutorial/exceptions-functions-and-stack-unwinding/) | **You edit:** `starter/instrument.cpp`.
+**Time:** about 15 minutes | **Read first:** the [c06 study page](https://engineeringtrackerr.netlify.app/lessons/c06.html) (optional LearnCpp links for 19.3 and 27.3 are at the bottom) | **You edit:** `starter/instrument.cpp`.
 
 ## What you're building
 

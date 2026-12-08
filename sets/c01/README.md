@@ -1,6 +1,6 @@
 # c01 - Compile and run your first C++ functions
 
-**Time:** about 15 minutes | **Read first:** learncpp 0.7, [Compiling your first program](https://www.learncpp.com/cpp-tutorial/compiling-your-first-program/), 2.1, [Introduction to functions](https://www.learncpp.com/cpp-tutorial/introduction-to-functions/), 4.1, [Fundamental data types](https://www.learncpp.com/cpp-tutorial/introduction-to-fundamental-data-types/), 6.2, [Arithmetic operators](https://www.learncpp.com/cpp-tutorial/arithmetic-operators/) | **You edit:** `starter/measurements.cpp`.
+**Time:** about 15 minutes | **Read first:** the [c01 study page](https://engineeringtrackerr.netlify.app/lessons/c01.html) (optional LearnCpp links for 0.7, 2.1, 4.1, and 6.2 are at the bottom) | **You edit:** `starter/measurements.cpp`.
 
 ## What you're building
 

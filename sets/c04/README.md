@@ -1,6 +1,6 @@
 # c04 - Read without changing with const
 
-**Time:** about 15 minutes | **Read first:** learncpp 12.4, [Lvalue references to const](https://www.learncpp.com/cpp-tutorial/lvalue-references-to-const/), 14.4, [Const class objects and const member functions](https://www.learncpp.com/cpp-tutorial/const-class-objects-and-const-member-functions/) | **You edit:** `starter/reading.h`.
+**Time:** about 15 minutes | **Read first:** the [c04 study page](https://engineeringtrackerr.netlify.app/lessons/c04.html) (optional LearnCpp links for 12.4 and 14.4 are at the bottom) | **You edit:** `starter/reading.h`.
 
 ## What you're building
 

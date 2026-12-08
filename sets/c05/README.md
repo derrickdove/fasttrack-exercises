@@ -1,6 +1,6 @@
 # c05 - Return data that outlives a function
 
-**Time:** about 15 minutes | **Read first:** learncpp 20.2, [The stack and the heap](https://www.learncpp.com/cpp-tutorial/the-stack-and-the-heap/), 16.5, [Returning std::vector](https://www.learncpp.com/cpp-tutorial/returning-stdvector-and-an-introduction-to-move-semantics/), 22.5, [std::unique_ptr](https://www.learncpp.com/cpp-tutorial/stdunique_ptr/) | **You edit:** `starter/samples.cpp`.
+**Time:** about 15 minutes | **Read first:** the [c05 study page](https://engineeringtrackerr.netlify.app/lessons/c05.html) (optional LearnCpp links for 20.2, 16.5, and 22.5 are at the bottom) | **You edit:** `starter/samples.cpp`.
 
 ## What you're building
 

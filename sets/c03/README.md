@@ -1,6 +1,6 @@
 # c03 - Pointers and references
 
-**Time:** about 15 minutes | **Read first:** learncpp 12.3, [Lvalue references](https://www.learncpp.com/cpp-tutorial/lvalue-references/), 12.7, [Introduction to pointers](https://www.learncpp.com/cpp-tutorial/introduction-to-pointers/), 12.8, [Null pointers](https://www.learncpp.com/cpp-tutorial/null-pointers/) | **You edit:** `starter/swap_readings.cpp`.
+**Time:** about 15 minutes | **Read first:** the [c03 study page](https://engineeringtrackerr.netlify.app/lessons/c03.html) (optional LearnCpp links for 12.3, 12.7, and 12.8 are at the bottom) | **You edit:** `starter/swap_readings.cpp`.
 
 ## What you're building
 

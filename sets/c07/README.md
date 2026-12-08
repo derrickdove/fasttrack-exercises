@@ -1,6 +1,6 @@
 # c07 - Pass checks as function pointers and lambdas
 
-**Time:** about 15 minutes | **Read first:** learncpp 20.1, [Function pointers](https://www.learncpp.com/cpp-tutorial/function-pointers/), 20.6, [Introduction to lambdas](https://www.learncpp.com/cpp-tutorial/introduction-to-lambdas-anonymous-functions/) | **You edit:** `starter/checks.cpp`.
+**Time:** about 15 minutes | **Read first:** the [c07 study page](https://engineeringtrackerr.netlify.app/lessons/c07.html) (optional LearnCpp links for 20.1 and 20.6 are at the bottom) | **You edit:** `starter/checks.cpp`.
 
 ## What you're building
 

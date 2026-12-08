@@ -1,6 +1,6 @@
 # d48 - Reading and changing C++ driver code
 
-**Time:** about 62 minutes (including 5 minutes to read the supplied code) | **Read first:** learncpp 12.7, [Introduction to pointers](https://www.learncpp.com/cpp-tutorial/introduction-to-pointers/); learncpp 14.2, [Introduction to classes](https://www.learncpp.com/cpp-tutorial/introduction-to-classes/); *The Linux Command Line*, chapter 11, [The Environment](https://linuxcommand.org/tlcl.php) (variables and PATH). Companion: *C++ Primer*, chapter 7, Classes. **You edit:** `starter/psu_driver.cpp`.
+**Time:** about 62 minutes (including 5 minutes to read the supplied code) | **Read first:** card 04, "Follow the address", on the [classes study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-classes.html#pointers); card 01, "Read the type, then the object", on the [classes study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-classes.html#objects); *The Linux Command Line*, chapter 11, [The Environment](https://linuxcommand.org/tlcl.php) (variables and PATH). Companion: *C++ Primer*, chapter 7, Classes. **You edit:** `starter/psu_driver.cpp`.
 
 ## What you're building
 
@@ -49,7 +49,7 @@ An **exception** interrupts normal execution: `throw std::invalid_argument("reas
 
 **Watch out:** `&&` means both conditions; `||` means either condition. NaN fails ordinary ordered comparisons, so range comparisons alone are insufficient.
 
-**Reread:** learncpp 14.2, declarations versus definitions, to locate the function body being changed; *The Linux Command Line* ch. 11, examining the environment, if the compiler cannot be found.
+**Reread:** card 03, "Find the body behind a declaration", on the [classes study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-classes.html#definitions), to locate the function body being changed; *The Linux Command Line* ch. 11, examining the environment, if the compiler cannot be found.
 
 ### E2 - Decode the PSU's error reply (medium, ~17 min)
 
@@ -77,7 +77,7 @@ const std::string state = label.substr(colon + 1); // "READY"
 
 **Steps (~17 minutes with helpers):** Trim the whole reply, split at its first comma, and pass the number portion unchanged to `toInt`. For the remaining portion, `size()` counts characters and `front()` / `back()` read the first / last character. Check that its size is at least 2 before checking those characters for double quotes (`'"'`). If you name that portion `quoted`, remove the two outer quotes with `quoted.substr(1, quoted.size() - 2)`. Then `message.find_first_of("\"\r\n")` finds any forbidden quote, carriage return, or newline; `npos` means none are present. Throw `std::invalid_argument` for a failed check. Preserve the message's whitespace and backslashes. Return `{code, message}` to build the result.
 
-**Reread:** learncpp 14.2, defining and accessing class members, for the result object's fields; *C++ Primer* ch. 7, defining classes, for the supplied `ErrorReply` structure.
+**Reread:** card 01, "Read the type, then the object", on the [classes study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-classes.html#objects), for the result object's fields; *C++ Primer* ch. 7, defining classes, for the supplied `ErrorReply` structure.
 
 ### E3 - Limit the operator's current request (easy, ~8 min)
 
@@ -91,7 +91,7 @@ const std::string state = label.substr(colon + 1); // "READY"
 
 **Watch out:** Check validity before clamping. `std::clamp(value, low, high)` is available from `<algorithm>` once the bounds are valid.
 
-**Reread:** learncpp 14.2, member versus non-member functions: this numerical helper has no stored session state.
+**Reread:** card 03, "Find the body behind a declaration", on the [classes study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-classes.html#definitions): this numerical helper has no stored session state.
 
 ### E4 - Close the connection safely (medium, ~12 min)
 
@@ -105,7 +105,7 @@ const std::string state = label.substr(colon + 1); // "READY"
 
 **Watch out:** Checking the pointer must happen before using `->`. A destructor still runs during failure handling; an escaping cleanup exception would terminate the station process.
 
-**Reread:** learncpp 12.7, pointers and dereferencing (using a pointed-to object); learncpp 14.2, class members and access; *C++ Primer* ch. 7, class interfaces and constructors.
+**Reread:** card 04, "Follow the address", on the [classes study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-classes.html#pointers); card 05, "Follow cleanup out of a block", on the [classes study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-classes.html#teardown); *C++ Primer* ch. 7, class interfaces and constructors.
 
 ### E5 - What `static` means in C and C++ (easy-medium, ~12 min)
 
@@ -149,4 +149,4 @@ nextSequence(); // 4: destroying drivers did not reset the sequence
 
 **Watch out:** `++value` increments before producing the value; `value++` produces the old value before incrementing. A plain local sequence variable would restart on every call. A non-static count field would give each object its own count. Keep the destructor non-throwing: its starter is a missing-operation comment, like E4, rather than a throwing stub because it is `noexcept`.
 
-**Reread:** The three meanings above; learncpp 14.2, class declarations and definitions; *C++ Primer* ch. 7, static class members.
+**Reread:** The three meanings above; card 09, "Spot a setting shared by the class", on the [classes study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-classes.html#static-class); *C++ Primer* ch. 7, static class members.

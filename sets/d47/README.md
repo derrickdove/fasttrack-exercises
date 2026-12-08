@@ -1,6 +1,6 @@
 # d47 — Reading C: registers, bits and structs
 
-**Time:** about 53 minutes (5 minutes to orient, then 48 minutes of exercises) · **Read first:** learncpp O.2, [Bitwise operators](https://www.learncpp.com/cpp-tutorial/bitwise-operators/), and O.3, [Bit manipulation with bitwise operators and bit masks](https://www.learncpp.com/cpp-tutorial/bit-manipulation-with-bitwise-operators-and-bit-masks/); learncpp 13.7, Introduction to structs; *C++ Primer*, chapter 4, the section on bitwise operators (your book; read for understanding, you will write C++ in d48); Wikipedia, [Endianness](https://en.wikipedia.org/wiki/Endianness) · **You edit:** `starter/registers.py`
+**Time:** about 53 minutes (5 minutes to orient, then 48 minutes of exercises) · **Read first:** card 03, "Compare two rows one column at a time", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c3); card 05, "Read one named flag", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c5); card 08, "Keep one reading together in a struct", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c8); *C++ Primer*, chapter 4, the section on bitwise operators (your book; read for understanding, you will write C++ in d48); Wikipedia, [Endianness](https://en.wikipedia.org/wiki/Endianness) · **You edit:** `starter/registers.py`
 
 ## What you're building
 
@@ -43,7 +43,7 @@ Return exactly the four keys written beside the header's status masks. Each valu
 
 **Watch out:** A mask value such as `16` is an integer, not the boolean `True` required for the operator view. Use the header for bit positions; the four flags are not adjacent.
 
-**Reread:** learncpp O.2, bitwise AND; O.3, checking whether a bit is on. Then read the status-mask comments in `data/psu_regs.h`.
+**Reread:** card 05, "Read one named flag", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c5). Then read the status-mask comments in `data/psu_regs.h`.
 
 ### E2 — Change configuration bits and read a field (easy/medium, ~10 min)
 
@@ -65,7 +65,7 @@ def field(reg: int, shift: int, width: int) -> int
 
 **Watch out:** Clearing bits must still return an integer in `0..255`. Extract only the chosen field, excluding higher bits. These functions return new integers and do not access real hardware.
 
-**Reread:** learncpp O.2, bitwise NOT and shifts; O.3, setting and clearing bits; *C++ Primer*, chapter 4, bitwise operators. Read the configuration-field comments in the header.
+**Reread:** card 04, "Flip every bit in a row", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c4); card 06, "Change only the selected lamps", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c6); card 07, "Read a group of bits as one number", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c7); *C++ Primer*, chapter 4, bitwise operators. Read the configuration-field comments in the header.
 
 ### E3 — Decode the packed station frame (medium, ~15 min)
 
@@ -79,7 +79,7 @@ Accept a `bytes` object of exactly seven bytes. Return exactly the member names 
 
 **Watch out:** The current can be negative. Do not assume your computer's native layout matches the frame. The header's `#pragma pack` directives request no padding; each member begins immediately after the previous one.
 
-**Reread:** learncpp 13.7, Introduction to structs, especially members; *C++ Primer*, chapter 4, shifts and masks if decoding byte slices manually. Read the entire packed-frame comment in `data/psu_regs.h`.
+**Reread:** card 08, "Keep one reading together in a struct", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c8), for member names; card 10, "Put the bytes in the right order", and card 11, "Decode a packed message member by member", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c10), for decoding the frame; *C++ Primer*, chapter 4, shifts and masks if decoding byte slices manually. Read the entire packed-frame comment in `data/psu_regs.h`.
 
 ### E4 — Explain five driver lines (easy, ~7 min)
 
@@ -95,7 +95,7 @@ Only exact input strings are accepted: any other string, including an empty stri
 
 **Watch out:** One card writes a byte; the others read or convert values. On the cast card, conversion keeps the lowest eight bits of `raw`. On the hardware card, `status_reg` points to a volatile byte even though the word `volatile` is in the supplied context rather than on the line itself.
 
-**Reread:** learncpp 13.7, member selection; *C++ Primer*, chapter 4, bitwise operators, for the cast's lowest-eight-bits effect. Use the pointer, cast, and volatile definitions above and the header's E4 context; no additional pointer chapter is required for this set.
+**Reread:** card 09, "Follow the address in driver code", on the [bitwise study page](https://engineeringtrackerr.netlify.app/lessons/lcpp-bitwise.html#c9); *C++ Primer*, chapter 4, bitwise operators, for the cast's lowest-eight-bits effect. Use the pointer, cast, and volatile definitions above and the header's E4 context; no additional pointer chapter is required for this set.
 
 ### E5 — Byte order on the wire (QUIZ, easy, ~8 min)
 

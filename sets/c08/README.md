@@ -1,6 +1,6 @@
 # c08 - Compare a C++ and Python numeric loop
 
-**Time:** about 15 minutes | **Read first:** learncpp 16.8, [Range-based for loops](https://www.learncpp.com/cpp-tutorial/range-based-for-loops-for-each/), 18.4, [Timing your code](https://www.learncpp.com/cpp-tutorial/timing-your-code/) | **You edit:** `starter/power.cpp`.
+**Time:** about 15 minutes | **Read first:** the [c08 study page](https://engineeringtrackerr.netlify.app/lessons/c08.html) (optional LearnCpp links for 16.8 and 18.4 are at the bottom) | **You edit:** `starter/power.cpp`.
 
 ## What you're building
 
